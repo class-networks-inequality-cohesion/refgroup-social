@@ -1,0 +1,239 @@
+---
+title: "Oesch class scheme and vertical / horizontal mobility trajectories in ELSOC"
+author: "Julio César Iturra-Sanhueza"
+date: today
+format:
+  html:
+    toc: true
+    code-fold: true
+    df-print: kable
+execute:
+  warning: false
+  message: false
+editor_options:
+  chunk_output_type: console
+---
+
+```{r setup}
+if (!require("pacman")) install.packages("pacman")
+pacman::p_load(dplyr, tidyr, knitr)
+# Built by processing/prod_prep-oesch.R
+load(here::here("other analysis/input/data/proc/elsoc_oesch.RData"))
+cw <- oesch_diag$crosswalk
+pct <- function(x) round(100 * x, 1)
+tab_n <- function(x) x %>% rename(Category = cat) %>%
+  mutate(across(where(is.numeric), ~ paste0(.x, " (", round(100 * .x / sum(.x[!is.na(Category)]), 1), "%)")))
+```
+
+## Question
+
+Can ELSOC support an Oesch scheme that separates the vertical (skill/hierarchy) and horizontal (work logic) dimensions, and are the cells large enough to build vertical and horizontal mobility trajectories?
+
+## Data and construction
+
+- **Occupation** is only measured in waves 1, 3, 5 and 7 (2016, 2018, 2021, 2023), so a trajectory has at most four observations. Wave 1 is coded in ISCO-88 and waves 3/5/7 in ISCO-08. All waves are harmonised to ISCO-88 (`isco88res_3`, with manual repairs of codes coded from the open text or not valid in ISCO-88), the version the scheme was designed for.
+- **Employment relation** (`m07`): employees (1, 2, 3, 7), employers (4), own-account (5), unpaid family workers (6, counted as self-employed without employees, as in Oesch's ESS code).
+- **Number of employees**: ELSOC does not ask it. For employers, the number of people supervised (`m06`) is used, and firm size (`m05`) when `m06` is 0 or missing. Only the threshold of 10 employees matters (large employers vs small business owners).
+- **Classes**: `DIGCLASS::isco88_to_oesch()` (16, 8 and 5 classes).
+- **Out of paid work**: respondents without an occupation and out of paid work (`m02` 4-9) are split by status: **retired** (`m02` 5), **unemployed** (`m02` 6) and **other** (students 4, domestic and care work 7, sick or disabled 8, inactive 9).
+
+The 8-class scheme is the 4 work logics (columns) crossed with 2 rows:
+
+| | Independent logic | Technical logic | Organizational logic | Interpersonal logic |
+|---|---|---|---|---|
+| **Upper row** (professionals, managers) | Self-employed professionals and large employers | Technical (semi-)professionals | (Associate) managers | Socio-cultural (semi-)professionals |
+| **Lower row** (workers, small business owners) | Small business owners | Production workers | Clerks | Service workers |
+
+### Terminology
+
+- **Row**: the vertical position in the 8-class scheme (upper or lower row). Vertical mobility is a change of row.
+- **Level**: the vertical position in the 3-level version, from the 16-class scheme: *high* (Oesch-5 higher-grade service class: large employers, self-employed professionals, technical experts, higher-grade managers, socio-cultural professionals), *middle* (semi-professionals and clerks: technicians, lower-grade managers and administrators, socio-cultural semi-professionals, skilled and unskilled clerks) and *low* (small business owners, production workers, service workers). Unlike the rows, clerks are in the middle level.
+- **Logic**: the work logic, the horizontal position. Horizontal mobility is a change of logic.
+- **Stable** is always qualified by what is stable: *stable: lower row*, *stable: technical logic*, *immobile: same row and logic*, *stable: retired*.
+- **Entry into / exit from paid work**: moving from out of paid work to an occupation or the reverse. These moves are not counted as upward or downward mobility.
+
+Positions per wave:
+
+- `pos_v2`: row (lower, upper) or out-of-work status (retired, unemployed, other).
+- `pos_v3`: level (low, middle, high) or out-of-work status.
+- `logic`: work logic (only for those with an occupation).
+
+## Class distribution by wave
+
+```{r}
+x <- oesch_diag$oesch8_by_wave
+names(x)[-1] <- paste0("Wave ", names(x)[-1]); x
+```
+
+```{r}
+x <- oesch_diag$oesch16_by_wave
+names(x)[-1] <- paste0("Wave ", names(x)[-1]); x
+```
+
+Out of paid work (NEET) by status:
+
+```{r}
+x <- oesch_diag$oow_by_wave
+names(x)[-1] <- paste0("Wave ", names(x)[-1]); x
+```
+
+Person-waves with an occupation but no class:
+
+```{r}
+oesch_diag$no_class
+```
+
+## Does the vertical order hold in Chile?
+
+Mean ISEI, share with university education and median individual income (CLP, positive incomes) by Oesch-16 class, pooled waves.
+
+```{r}
+oesch_diag$validation %>%
+  transmute(`Oesch 16` = oesch16, `Oesch 8` = oesch8, Level = vert3, N = n,
+            ISEI = round(isei_mean, 1), `% university` = round(pct_tertiary, 1), `Median income` = inc_median)
+```
+
+## ISCO-08 to ISCO-88 crosswalk
+
+In waves 3/5/7, the class from the harmonised ISCO-88 code is compared with the class from the native ISCO-08 code (`isco08_to_oesch`). Same 8-class: `r pct(cw$agreement_8)`%; same work logic: `r pct(cw$agreement_logic)`%; same row (vertical): `r pct(cw$agreement_row)`% (N = `r cw$n` person-waves).
+
+```{r}
+m <- unclass(cw$table); data.frame(`Harmonised ISCO-88` = rownames(m), matrix(m, nrow(m), dimnames = list(NULL, colnames(m))), check.names = FALSE)
+```
+
+## Trajectories
+
+Rule: first vs last observed position, with the 75% rule (with three or more observations and at least 75% of them in one position, the person is stable in that position). A trajectory needs at least two observed positions. Horizontal and joint trajectories use only the waves with an occupation.
+
+Vertical trajectories also use the waves out of paid work, which is not treated as the lowest rung:
+
+- first and last position with an occupation: *stable: lower/upper row*, *upward (lower to upper row)* or *downward (upper to lower row)*;
+- out of paid work at the start and with an occupation at the end: *entry into paid work* (the detailed version keeps the status of origin);
+- with an occupation at the start and out of paid work at the end: *exit from paid work* (the detailed version keeps the status of destination);
+- out of paid work at both ends: *stable: retired* or *stable: unemployed* when the status is the same, otherwise *stable: out of work, other/mixed* (students, domestic and care work, sick or disabled, inactive, or different statuses at each end).
+
+### Vertical by rows (`traj_v2`, `prof_v2`)
+
+```{r}
+tab_n(oesch_diag$n_traj_v2)
+tab_n(oesch_diag$n_prof_v2)
+```
+
+### Vertical by levels (`traj_v3`, `prof_v3`)
+
+```{r}
+tab_n(oesch_diag$n_traj_v3)
+tab_n(oesch_diag$n_prof_v3)
+```
+
+### Horizontal by logics (`traj_h`, `prof_h`)
+
+*Stable: X logic* (same logic at the first and last wave with an occupation; the row may change) or *change of logic*, split in `traj_h` into changes *between employee logics* and *into/out of self-employment* (one end is the independent logic).
+
+```{r}
+tab_n(oesch_diag$n_traj_h_detail)
+tab_n(oesch_diag$n_traj_h)
+tab_n(oesch_diag$n_prof_h)
+```
+
+### Vertical and horizontal at once (`traj_vh`, `prof_vh`)
+
+Based on the 8 classes, first and last wave with an occupation: *immobile: same row and logic* (same class), *horizontal only: same row, other logic*, *vertical only: other row, same logic* and *vertical + horizontal: other row and logic*. `traj_vh` adds the direction of the change of row (up a row / down a row).
+
+```{r}
+tab_n(oesch_diag$n_traj_vh)
+tab_n(oesch_diag$n_prof_vh)
+```
+
+### First by last class
+
+Respondents with two or more waves with an occupation, first (rows) by last (columns) class, 8 x 8:
+
+```{r}
+oesch_diag$first_last_8x8
+```
+
+## Cell sizes with all ELSOC data
+
+All respondents (original and refresh samples), waves 1, 3, 5 and 7. Three units of analysis: person-waves, transitions between consecutive waves with an occupation, and persons (trajectories).
+
+### Person-waves: vertical by horizontal
+
+Person-waves with an Oesch class, rows by work logic:
+
+```{r}
+oesch_diag$all_pw_v2_logic
+```
+
+Levels by work logic (the independent logic has no middle level):
+
+```{r}
+oesch_diag$all_pw_v3_logic
+```
+
+Distinct persons ever observed in each cell:
+
+```{r}
+oesch_diag$all_persons_v2_logic
+```
+
+### Transitions between consecutive waves with an occupation
+
+`r oesch_diag$all_tr_n[["transitions"]]` transitions from `r oesch_diag$all_tr_n[["persons"]]` persons. A wave without an occupation (out of paid work or missing) is skipped, so a transition can span more than one wave gap.
+
+Vertical (change of row) by horizontal (change of work logic):
+
+```{r}
+oesch_diag$all_tr_v_h
+```
+
+Vertical moves within the same work logic, by logic of origin:
+
+```{r}
+oesch_diag$all_tr_logic_v
+```
+
+Logic of origin (rows) by logic of destination (columns):
+
+```{r}
+oesch_diag$all_tr_logic_logic
+```
+
+8 x 8 (origin in rows, destination in columns):
+
+```{r}
+oesch_diag$all_tr_8x8
+```
+
+### Persons: vertical by horizontal trajectory
+
+Vertical by rows, with out-of-work positions (`prof_v2`), by horizontal (`prof_h`). The horizontal trajectory needs two waves with an occupation, so people who are mostly out of paid work drop out:
+
+```{r}
+oesch_diag$all_traj_v2_h
+```
+
+Vertical by levels, with out-of-work positions (`prof_v3`), by horizontal:
+
+```{r}
+oesch_diag$all_traj_v3_h
+```
+
+Vertical by rows, waves with an occupation only (`prof_vocc`), by horizontal:
+
+```{r}
+oesch_diag$all_traj_vocc_h
+```
+
+Vertical by rows, waves with an occupation only, by type of change of logic (`traj_h`):
+
+```{r}
+oesch_diag$all_traj_vocc_htype
+```
+
+## Notes
+
+- *Self-employed professionals and large employers* is a small class (26 to 41 people per wave). Large employers alone are 6-11 per wave and, in ELSOC, have a lower ISEI and income than the self-employed professionals; the number of employees is approximated by the number of people supervised.
+- *Small business owners* is mostly own-account workers without employees (about 80% of the class), many in low-skilled occupations. In the vertical dimension they are in the lower row, as in Oesch's 8-class scheme, but the independent work logic is in practice an employment-status distinction; moves into or out of it are kept apart in `traj_h`.
+- Entries into and exits from paid work are more frequent than changes of row. They are kept apart from upward and downward mobility. *Stable: unemployed* is a small group (`r sum(oesch_traj$prof_v2 == "Stable: unemployed", na.rm = TRUE)` respondents): few people are unemployed at both the first and the last wave.
+- Some horizontal moves between neighbouring logics (for example clerks and service workers) can come from coding error in the occupation, which is coded from open text in each wave.

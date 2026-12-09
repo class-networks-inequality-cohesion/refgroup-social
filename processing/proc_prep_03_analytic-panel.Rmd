@@ -1,0 +1,1160 @@
+---
+title: "Data preparation - analytic panel"
+date: "`r format(Sys.time(), '%A %d %B %Y %X')`"
+output: 
+  html_document: 
+    toc: yes
+    code_folding: hide
+    toc_float: 
+      collapsed: true
+      smooth_scroll: false
+      number_sections: true
+editor_options: 
+  chunk_output_type: console
+---
+
+<!-- Reads input/data/proc/elsoc_long_clean.RData; writes input/data/proc/analytic_panel_na.RData and analytic_panel_listwise.RData -->
+
+# Setup
+
+```{r proc-data}
+set1 <-  RColorBrewer::brewer.pal(n = 8, name = "Set1")
+options(ggplot2.discrete.fill = set1)
+options(ggplot2.discrete.colour = set1)
+ggplot2::theme_set(ggplot2::theme_bw())
+ggplot2::theme_update(text=ggplot2::element_text(size=15,  family="serif"))
+options(scipen=999)
+if (!require("pacman")) install.packages("pacman")
+rm(list=ls())
+load(here::here("input/data/proc/elsoc_long_clean.RData")); elsoc_long<- elsoc_long
+pacman::p_load(DIGCLASS,correlation,lme4,plm,panelr,texreg,dplyr,marginaleffects,ggplot2,sjmisc,sjlabelled,MLMusingR,ggExtra,sjPlot)  
+dfreg <- elsoc_long 
+
+# Fix ISCO codes missing-------------------------------------------------------
+{dfreg$isco_replace <- car::recode(dfreg$m03, "
+'Operador de maquina pesada'=8332; 'Particular'=9999; 'Administracion'=3431;
+'No sabe'=9999; 'No responde'=9999;
+'Realiza capacitaciones a poblacion en general'=2359; 'Consultor'=2419;
+'Independiente'=9999; 'Abastecedor'=9333;
+'Supervisor de aislaciones termicas'=3122; 'Operador vial'=8332;
+'Manualidades'=7318; 'Tecnico en educacion diferencial'=3320;
+'Logistica'=4323; 'Tecnico en alimentos'=3142;
+'Planificadora de mantenimiento'=3122; 'Jefe zonal de insumos agricolas'=1221;
+'Trabajador independiente'=9999; 'Ingeniero en prevension de riesgo'=2149;
+'Empresa de reciclaje'=9611; 'Rentista'=9999; 'Supervisor de audiores'=1221;
+'Jefe de laboratorio'=1229; 'Obrero'=9329; 'Obrero calificado'=7219;
+'Recaudadora en servicio de agua potable rural'=4211;
+'Fabrica cosméticos naturales'=8229; 'Ventas online de todo tipo de cosas'=5220;
+'Reparación de ropa'=7433;
+'Buzo comercial, supervisor de buzos manda a los buzos realicen su trabajo en un barco 30 días y 30 días libres.'=8340;
+'Asistente de operaciones del rubro acuícola cultivo de salmones'=6151;
+'Trabajador por cuenta propia ,mantención de computadores y gasfitería'=7230;
+'Coordinación de operaciones terrestres coordina el combustible y los embarques supervisor, despachador de vuelos'=3154;
+'Asistente de parvulos'=5131; 'Educadora de parvulo'=2342;
+'Tecnico educacion parvularia'=5131;
+'Jefe de mantencion , esta acargo de personal de mantenimiento de maquinaria industriales en planta ganadora de frutas'=3122;
+'Prevencion de riegos, capacitacion deseguridad'=2149; 'Odontologa'=2222;
+'Tecnico en parvulos, educa a ninnos menores'=5131; 'Consultor ambiental'=2143;
+'Ingeniero en prevencion de riesgo supervisa personal en planta'=2149;
+'Nutricionista,en consultorios publico'=3222;
+'Kinesiologa hace terapias de rehabilitacion en los hogares.... como ejercicios para recuperar los desgarros, contracturas y lesiones muscululares.'=3226;
+'Auxiliar de parvulos'=5131; 'Tecnico en parvulos'=5131;
+'Asistente de parvulos en jardin particular. Cuida a los ninnos bajo su cuidado ( comida, aseo personal, muda, etc)'=5131;
+'Kinesiologo'=3226; 'Ingeniero en prevencion de riegos y medio ambiente'=2149;
+'Tecnico en odontologia en sala de esterilizacion del cesfam. prepara y esteriliza el instrumental dental'=3226;
+'Dentista'=2222; 'Nutricionista'=3222; 'Laboratorista dental'=7220;
+'Asistente de educadora en aula'=5131;
+'Tecnico diferencial, trabaja con ninnos con dificultadesbe aprendizaje'=3320;
+'Quimico farmaceutico'=2223;
+'Trabaja independiente'=9999;
+'Practicante'=9999;
+'Proempleos'=999;
+'Asistente de parvulos en un colegio'=5131;
+'No sabe/no reponde'=9999;
+'Asistente de parvulo en colegio'=5131;
+'Dentista endodoncia'=2222;
+'Tecnico parvulos'=5131;
+'Kinesiologa'=3226;
+'Educadora de parvulos'=2342;
+'Tecnico parvularia'=5131;
+'Asistente de parvulos jardin infantil municipal'=5131;
+'Tecnico en educacion parvularia'=5131;
+'Tecnico en parvulos jardin infantil'=5131;
+'Administrativo de la municipalidad en area de rehabilitacion kinesiologia (discspacidad)'=4115;
+'Realiza clases y tratamientos de terapias complementarias.'=3226;
+'Asistente de parvulos sala cuna'=5131;
+'Ingeniero en prevencion de riesgos'=2149;
+'Encargado de operaciones de seguridad.'=2139;
+else = NA
+")}
+
+dfreg$isco_replace <- as.character(dfreg$isco_replace);table(dfreg$isco_replace);table(is.na(dfreg$isco88res_3))
+dfreg$isco88res_3<- ifelse(is.na(dfreg$isco88res_3),yes = dfreg$isco_replace,no = dfreg$isco88res_3);table(is.na(dfreg$isco88res_3))
+dfreg$isco88res_3 <- car::recode(dfreg$isco88res_3, "
+  3452 = 3471;
+  1252 = 1221;
+  5164 = 5163;
+  9999:9988:9955 = 9999;
+  7318 = 7330;
+  4323 = 4133;
+  9611 = 9161;
+  9329 = 9329;
+  7219 = 7213;
+  3154 = 3144;
+  2342 = 2320")
+
+
+# Create ISCO 88 families-, 1 digit and grouped in 3 (Upper, intermediate, Lower) -------------------------------------
+library(DIGCLASS)
+dfreg$isco08res_3<- DIGCLASS::isco88_to_isco08(dfreg$isco88res_3,label = FALSE,to_factor = FALSE)
+dfreg$isco08spo_3<- DIGCLASS::isco88_to_isco08(dfreg$isco88_3,label = FALSE,to_factor = FALSE)
+dfreg %>% select(m03,isco88res_3,isco08res_3) %>% filter(!is.na(m03)& is.na(isco88res_3)) %>% head(20)
+dfreg$isco08res_3 <- ifelse(dfreg$isco08res_3 %in% c(3452,1252,5164,9999,9955,9988),"2000",dfreg$isco08res_3)
+
+dfreg$isco08_1lvlspo <- DIGCLASS::isco08_swap(dfreg$isco08spo_3,from = 4,to = 1)
+dfreg$isco08_1lvl   <- DIGCLASS::isco08_swap(dfreg$isco08res_3,from = 4,to = 1)
+
+dfreg$isco08_1lvlhh <- ifelse(is.na(dfreg$isco08_1lvl) & dfreg$m02 %in%c (4,5,6,7,8,9),yes = dfreg$isco08_1lvlspo,no = dfreg$isco08_1lvl)
+
+frq(dfreg$isco08_1lvl)
+frq(dfreg$isco08_1lvlhh)
+
+dfreg %>% 
+  group_by(isco08_1lvl) %>% 
+  summarise(mean=mean(isei08res,na.rm=T),
+            P10=quantile(isei08res,probs = 0.10,na.rm=T),
+            P50=quantile(isei08res,probs = 0.50,na.rm=T),           
+            P90=quantile(isei08res,probs = 0.90,na.rm=T))
+
+#How many time is the mean individual income of the occupational group over the societal median (P50)?
+dfreg %>% 
+  filter(inc_ind>0) %>%
+  filter(!isco08_1lvl=="0000") %>%
+  group_by(isco08_1lvl) %>% 
+  summarise(N=n(),mean=mean(inc_ind,na.rm=T),
+            P10=quantile(inc_ind,probs = 0.10,na.rm=T),
+            P50=quantile(inc_ind,probs = 0.50,na.rm=T),          
+            P90=quantile(inc_ind,probs = 0.90,na.rm=T),
+            shr_avg_P50=(mean/median(dfreg$inc_ind,na.rm=T)),
+            shr_med_P50=(P50/median(dfreg$inc_ind,na.rm=T))) %>% 
+  mutate(avg_P50_3T = ntile(shr_avg_P50,n = 5))
+
+dfreg %>% 
+  filter(ing_pc_eq>0) %>%
+  filter(!isco08_1lvl=="0000") %>%
+  group_by(isco08_1lvl) %>% 
+  summarise(N=n(),mean=mean(ing_pc_eq,na.rm=T),
+            P10=quantile(ing_pc_eq,probs = 0.10,na.rm=T),
+            P50=quantile(ing_pc_eq,probs = 0.50,na.rm=T),          
+            P90=quantile(ing_pc_eq,probs = 0.90,na.rm=T),
+            shr_avg_P50=(mean/median(dfreg$ing_pc_eq,na.rm=T)),
+            shr_med_P50=(P50/median(dfreg$ing_pc_eq,na.rm=T))) %>% 
+  mutate(avg_P50_3T = ntile(shr_avg_P50,n = 5))
+
+
+# Following this:
+# https://www.ine.gob.cl/docs/default-source/buenas-practicas/clasificaciones/ciuo/clasificador/ciuo-08-cl.pdf
+# Consult "Cuadro 4" 
+dfreg$isco03 <- car::recode(dfreg$isco08_1lvl,"c('1000','2000','3000')=3;c('4000','5000','0000','6000','7000','8000')=2;c('9000')=1")
+dfreg %>% select(m03,isco88res,isco88res_2,isco88res_3,isco08res_3,isco08_1lvl,isco03) %>% filter(isco03 == "0000")
+dfreg$isco03_neet <- ifelse(is.na(dfreg$isco03)& dfreg$m02 %in%c (4,5,6,7,8,9),yes = 4,no = dfreg$isco03)
+
+dfreg$isco03b <- car::recode(dfreg$isco08_1lvl,"c('1000','2000')=3;c('3000','4000','5000','0000','6000','7000','8000')=2;c('9000')=1")
+dfreg %>% select(m03,isco88res,isco88res_2,isco88res_3,isco08res_3,isco08_1lvl,isco03,isco03b) %>% filter(isco03 == "0000")
+dfreg$isco03b_neet <- ifelse(is.na(dfreg$isco03b)& dfreg$m02 %in%c (4,5,6,7,8,9),yes = 4,no = dfreg$isco03b)
+
+dfreg$isco03c <- car::recode(dfreg$isco08_1lvlhh,"c('1000','2000','3000')=3;c('4000','5000','0000','7000','8000')=2;c('6000','9000')=1")
+dfreg %>% select(m03,isco88res,isco88res_2,isco88res_3,isco08res_3,isco08_1lvl,isco03,isco03c) %>% filter(isco03 == "0000")
+dfreg$isco03c_neet <- ifelse(is.na(dfreg$isco03c)& dfreg$m02 %in%c (4,5,6,7,8,9),yes = 4,no = dfreg$isco03c)
+
+dfreg$isco03d <- car::recode(dfreg$isco08_1lvlhh,"c('1000','2000')=3;c('3000','4000','5000','0000','7000','8000')=2;c('6000','9000')=1")
+dfreg %>% select(m03,isco88res,isco88res_2,isco88res_3,isco08res_3,isco08_1lvl,isco03,isco03d) %>% filter(isco03 == "0000")
+dfreg$isco03d_neet <- ifelse(is.na(dfreg$isco03d)& dfreg$m02 %in%c (4,5,6,7,8,9),yes = 4,no = dfreg$isco03d)
+
+table(dfreg$educ,dfreg$isco08_1lvl)
+
+dfreg$isco08_2lvl <- DIGCLASS::isco08_swap(dfreg$isco08res_3,from = 4,to = 2)
+table(dfreg$isco08_2lvl)
+
+frq(dfreg$m07,out = "viewer")
+dfreg$ownership <- car::recode(as.numeric(dfreg$m07),"c(1,2,3)='employee';c(4)='employer';c(5)='selfemployed';c(6,7)='notinlabor';3=NA") 
+frq(dfreg$ownership,out = "viewer")
+# recover information from main occupational activity
+# if person has not ownership information, but is a wage-earner (1, 2, 3) then we assing them as 'employee'
+frq(dfreg$m02,out = "viewer")
+
+table(is.na(dfreg$ownership) & dfreg$m02 %in% c(1,2))
+dfreg$ownership <- ifelse((is.na(dfreg$ownership) & dfreg$m02 %in% c(1,2,3)),yes = "employee",no = dfreg$ownership) 
+frq(dfreg$ownership,out = "viewer")
+
+# if person has is assinged as not in labor, but is a wage-earner (1 or 2) then we assing them as 'employee'
+dfreg$ownership <- ifelse((dfreg$ownership=='notinlabor' & dfreg$m02 %in% c(1,2,3)),yes = "employee",no = dfreg$ownership) 
+frq(dfreg$ownership,out = "viewer")
+
+# if person has no information in ownership, but is out of labor market (4 to 9) then we assing them as 'notinlabor'
+dfreg$ownership <- ifelse((is.na(dfreg$ownership) & dfreg$m02 %in% c(4,5,6,7,8,9)),yes = "notinlabor",no = dfreg$ownership) 
+frq(dfreg$ownership,out = "viewer")
+
+frq(dfreg$is_supervisor_r,out = "viewer")
+# no information on supervision? is the company larger than 10 employees?
+table(is.na(dfreg$is_supervisor_r) & dfreg$m05 >=10)
+# no information on supervision? there is information on company size?
+table(is.na(dfreg$is_supervisor_r) & is.na(dfreg$m05))
+# no information on supervision? there is information on number of supervisees?
+table(is.na(dfreg$is_supervisor_r) & is.na(dfreg$m06))
+
+dfreg$is_supervisor_r <- ifelse(is.na(dfreg$is_supervisor_r) & dfreg$m05 >=10,1,dfreg$is_supervisor_r) 
+dfreg$is_supervisor_r <- ifelse(is.na(dfreg$is_supervisor_r),0,dfreg$is_supervisor_r) 
+summary(dfreg$is_supervisor_r)
+
+dfreg$tertiary <- car::recode(as.numeric(dfreg$educ),"c(5)=1;1:4=0")
+
+dfreg$largefirm <- as.numeric(car::Recode(dfreg$m05,"c(1,2,3)=0;c(4,5,6)=1"))
+table(dfreg$ownership,dfreg$largefirm)
+
+dfreg$firm_size <- car::recode(dfreg$m05,"1 = 1;2 = 3;3 = 7;4 = 29.5;5 = 124.5;6 = 300")       
+summary(dfreg$firm_size)
+
+# retrieve information from firm size for the number of employees. However it needs some adjustments
+# if the person works alone, and hire no employees the firm number should be 0
+# if the person works alone, and hire no employees the number of employees should be 0
+
+dfreg <- 
+dfreg %>% 
+  mutate(
+    # if number of employees is NA, then retrieve the firm size as a proxy
+    employee_number=ifelse((is.na(n_employees_r)),yes = firm_size,no =n_employees_r),
+    # now, if the persons declares to work alone and hire no employees, force employee number to be 0 
+    employee_number=ifelse(m07==5,yes = 0,no =n_employees_r)
+  )
+
+# this gives a curated number of employees only for people who hire 
+summary(dfreg$employee_number==0)
+table(dfreg$employee_number>10)
+frq(dfreg$m07,out = "viewer")
+
+tab_xtab(dfreg$m07,dfreg$m02)
+tab_xtab(dfreg$m07,dfreg$employee_number)
+tab_xtab(dfreg$m07,dfreg$employee_number)
+tab_xtab(dfreg$employee_number,dfreg$is_supervisor_r)
+
+frq(dfreg$isco08_2lvl)
+
+dfreg <- dfreg %>%
+  mutate(
+    # Ensure isco_minor is a two-digit character/numeric
+    isco_minor = as.numeric(substr(isco08_2lvl, 1, 2)),
+
+    # Determine supervisor status - requires a separate variable
+    # supervisor = ifelse( ... ),
+
+    # EGP Classification
+    egp_class = case_when(
+      # --- Class I: Higher Controllers / Professionals ---
+      # Higher-level professionals (ISCO 21-26) and higher-level managers (ISCO 11-14) as employees/employers
+      (isco_minor %in% c(11, 21:26) & ownership %in% c("employee")) ~ 1,
+      (isco_minor %in% c(12:14) & ownership %in% c("employer") & employee_number>10) ~ 1, # employers with more than 10 persons in the company/firm      
+      # --- Class II: Lower Controllers / Professionals ---
+      # Lower-level managers and associate professionals
+      (isco_minor %in% c(12:14, 31:35) & ownership =="employee") ~ 2,
+
+      # --- Class IIIa: Routine Non-manual Clerical ---
+      (isco_minor %in% c(41:44) & ownership == "employee") ~ 3,
+
+      # --- Class IIIb: Routine Service and Sales ---
+      (isco_minor %in% c(51:54) & ownership == "employee") ~ 4,
+
+      # --- Class IVa: Small Self-Employed WITH Employees ---  selfemployed  OR employers with more than 10 persons in the company/firm
+      ((ownership == "selfemployed" | ownership == "employer") & employee_number %in% c(1:10) & !(isco_minor %in% c(61:64))) ~ 5, # Non-agricultural
+
+      # --- Class IVb: Small Self-Employed WITHOUT Employees ---
+      (ownership == "selfemployed" & employee_number ==0  & !(isco_minor %in% c(61:64))) ~ 6, # Non-agricultural
+
+      # --- Class IVc: Self-Employed Farmers (with or without employees) ---
+      (ownership %in% c("selfemployed") & isco_minor %in% c(61:64)) ~ 11, # Often coded as 11
+
+      # --- Class V: Manual Supervisors ---
+      (isco_minor %in% c(70:83) & is_supervisor_r == 1) ~ 7,
+
+      # --- Class VI: Skilled Manual Workers ---
+      (isco_minor %in% c(71:73, 75, 80:83) & ownership == "employee" & is_supervisor_r == 0) ~ 8,
+
+      # --- Class VIIa: Unskilled Manual Workers ---
+      (isco_minor %in% c(91, 93, 94, 96) & ownership == "employee") ~ 9,
+
+      # --- Class VIIb: Agricultural Labourers ---
+      (isco_minor %in% c(92, 61) & ownership == "employee") ~ 10, # 61 might be skilled agri employees
+
+      # Not in labor force
+      ownership == "notinlabor" ~ 12,
+
+      # Default
+      TRUE ~ NA_real_
+    )
+  )
+
+# Add value labels
+dfreg$egp_class <- labelled::labelled(dfreg$egp_class,
+                                       labels = c("I Higher Managerial/Professional/Employers" = 1,
+                                                  "II Lower Managerial/Professional" = 2,
+                                                  "IIIa Routine Clerical" = 3,
+                                                  "IIIb Routine Service/Sales" = 4,
+                                                  "IVa Small Self-Employed with Employees" = 5,
+                                                  "IVb Small Self-Employed without Employees" = 6,
+                                                  "V Manual Supervisors" = 7,
+                                                  "VI Skilled Manual" = 8,
+                                                  "VIIa Unskilled Manual" = 9,
+                                                  "VIIb Agricultural Labour" = 10,
+                                                  "IVc Self-Employed Farmers" = 11,
+                                                  "Not in Labor" = 12))
+
+dfreg$egp_class <- sjlabelled::to_factor(dfreg$egp_class)
+
+frq(dfreg$egp_class,out = "viewer")
+tab_xtab(dfreg$egp_class,dfreg$isco03_neet)
+tab_xtab(dfreg$egp_class,dfreg$ola)
+tab_xtab(dfreg$egp_class,dfreg$isco08_1lvl)
+tab_xtab(dfreg$egp_class,dfreg$largefirm,show.na = T)
+
+
+
+#How many time is the mean individual income of the occupational group over the societal median (P50)?
+dfreg %>% 
+  filter(inc_ind>0) %>%
+  filter(!isco08_1lvl=="0000") %>%
+  group_by(as_character(egp_class)) %>% 
+  summarise(N=n(),mean=mean(inc_ind,na.rm=T),
+            P10=quantile(inc_ind,probs = 0.10,na.rm=T),
+            P50=quantile(inc_ind,probs = 0.50,na.rm=T),          
+            P90=quantile(inc_ind,probs = 0.90,na.rm=T),
+            shr_avg_P50=(mean/median(dfreg$inc_ind,na.rm=T)),
+            shr_med_P50=(P50/median(dfreg$inc_ind,na.rm=T))) %>% 
+  mutate(avg_P50_10 = ntile(shr_avg_P50,n = 10)) %>% 
+  arrange(avg_P50_10)
+
+frq(dfreg$egp_class,out = "viewer")
+dfreg %>% 
+  filter(ing_pc_eq>0) %>%
+  filter(!isco08_1lvl=="0000") %>%
+  filter(!is.na(egp_class)) %>% 
+  group_by(as_character(egp_class)) %>% 
+  summarise(N=n(),mean=mean(ing_pc_eq,na.rm=T),
+            P10=quantile(ing_pc_eq,probs = 0.10,na.rm=T),
+            P50=quantile(ing_pc_eq,probs = 0.50,na.rm=T),          
+            P90=quantile(ing_pc_eq,probs = 0.90,na.rm=T),
+            shr_avg_P50=(mean/median(dfreg$ing_pc_eq,na.rm=T)),
+            shr_med_P50=(P50/median(dfreg$ing_pc_eq,na.rm=T))) %>% 
+  mutate(avg_P50_10 = ntile(shr_avg_P50,n = 10)) %>% 
+  arrange(avg_P50_10)
+  
+frq(dfreg$egp_class ,out = "viewer")
+# dfreg$egp3 <- car::recode(dfreg$egp_class,"c(1,2,5)=3;c(3,4,6)=2;c(7,8,9,10,11)=1;12=99") # with this the interactions for upward and downward are there. No differences-between mobility trajectories.
+# dfreg$egp3 <- car::recode(dfreg$egp_class,"c(1,2)=3;c(5,3,4,6)=2;c(7,8,9,10,11)=1;12=99") # with this the interactions for upward and downward are there. No differences-between mobility trajectories.
+# dfreg$egp3 <- car::recode(dfreg$egp_class,"c(1,2)=3;c(5,3,4,6,11)=2;c(7,8,9,10)=1;12=99") # with this the interactions for upward and downward are there. No differences-between mobility trajectories.
+# dfreg$egp3 <- car::recode(dfreg$egp_class,"c(1,2)=3;c(5,3,4,6,11,7)=2;c(8,9,10)=1;12=99")  # with this the interactions for upward and downward are there. No differences-between mobility trajectories.
+dfreg$egp3 <- car::recode(dfreg$egp_class,"c(1,2)=3;c(5,3,4,11,7)=2;c(6,8,9,10)=1;12=99")  # with this the interactions for upward and downward are there. middle and downward are higher than stable low.
+# dfreg$egp3 <- car::recode(dfreg$egp_class,"c(1,2)=3;c(5,3,11,6)=2;c(7,4,8,9,10)=1;12=99") # with this the interactions for upward and downward are there Weaker for Upward. Middle are higher than stable low.
+
+
+frq(dfreg$egp3 ,out = "viewer")
+
+tab_xtab(dfreg$isco08_1lvl,dfreg$egp3)
+tab_xtab(dfreg$egp_class,dfreg$egp3)
+
+# Income -----------------------------------------------------------------------
+# Deflator
+# For 2021: CPI = 3.9  (baseline)
+# For 2021: CPI = 12.8%
+# For 2021: CPI = 7.2%
+# For 2019: CPI = 3.0%
+# For 2018: CPI = 2.6%
+# For 2017: CPI = 2,3#
+# For 2016: CPI = 2.7%
+
+# The CPI values relative to 2021 are:
+# 2019 CPI: 97.09
+# 2018 CPI: 97.47
+# 2017 CPI: 97.75
+# 2016 CPI: 97.37
+
+# 2023: 100.00
+# 2022: 88.69
+# 2021: 82.75
+# 2019: 80.34
+# 2018: 78.31
+# 2017: 76.56
+# 2016: 74.54
+
+dfreg$cpi <- dfreg$ola
+dfreg$cpi <- car::recode(dfreg$cpi,"1=74.54;2=76.56;3=78.31;4=78.31;5=82.75;6=88.69;7=100")
+dfreg$real_income <- as.numeric((dfreg$ing_pc/dfreg$cpi)* 100)
+dfreg$real_income_eq <- as.numeric((dfreg$ing_pc_eq/dfreg$cpi)* 100)
+dfreg <- 
+dfreg %>% 
+  group_by(ola) %>% 
+  mutate(weighted_mean_income=weighted.mean(x = real_income_eq,w = ponderador02,na.rm = T),
+         income_distance = real_income_eq-weighted_mean_income) %>% as.data.frame()
+dfreg$ing_pc_100 <- (dfreg$real_income_eq) # each unit is 100.000 CLP
+dfreg$quintile <- dplyr::ntile(dfreg$real_income_eq,5) # income quintile deflated
+dfreg$decile <- dplyr::ntile(dfreg$real_income_eq,10) # income decile deflated
+
+# Educational level ------------------------------------------------------------
+dfreg$univ <- car::recode(as.numeric(dfreg$educ),"5=1;1:4=0")
+
+frq(dfreg$m01)
+dfreg$isced11 <- factor(
+  car::recode(dfreg$m01,
+              "1 = 0; 
+               c(2,3) = 1;     
+               4 = 2;       
+               5 = 3;       
+               c(6,7) = 4;     
+               c(8,10) = 5"), 
+  levels = c(0, 1, 2, 3, 4, 5),
+  labels = c(
+    "Early childhood No formal education (ISCED 0)",
+    "Primary education (ISCED 1)",
+    "Lower secondary education (ISCED 2)",
+    "Upper secondary education (ISCED 3)",
+    "Post-secondary non-tertiary education (ISCED 4)",
+    "Tertiary education (ISCED 5 and 8)"
+  ),
+  ordered = TRUE
+)
+
+
+# Occupational socioeconomic status (individual) -------------------------------
+dfreg$isei3 <- factor(ntile(dfreg$isei08res,3)) # Categorical ISEI
+dfreg$isei3res_na <- factor(ifelse(is.na(dfreg$isei3),yes = 99,no = dfreg$isei3))
+dfreg$isei_c<- car::recode(dfreg$isei08res,"NA=0") # Numeric ISEI
+
+dfreg$isei_c_groups<- car::recode(dfreg$isei_c,"0=0;16:39=1;40:59=2;60:100=3") 
+table(dfreg$isei_c_groups,dfreg$isei3res_na)
+
+# Occupational socioeconomic status (household) --------------------------------
+dfreg <- dfreg %>% sjmisc::row_means(isei08,isei08res,n = 1,var = "iseiavg",append = T)
+dfreg$iseiavg3 <- ntile(dfreg$iseiavg,3)
+dfreg$iseiavg3 <- as.factor(car::recode(dfreg$iseiavg3,"NA=99"))
+dfreg$iseiavg <- car::recode(dfreg$iseiavg,"NA=0")
+
+dfreg$iseires_hh <- ifelse(is.na(dfreg$isei08res),yes = dfreg$isei08, no = dfreg$isei08res)
+dfreg$iseires_hh3 <- ntile(dfreg$iseires_hh,3)
+dfreg$iseires_hh3 <- as.factor(car::recode(dfreg$iseires_hh3,"NA=99"))
+dfreg$iseires_hh <- car::recode(dfreg$iseires_hh,"NA=0")
+
+# Network status and size ------------------------------------------------------
+
+# Compute weighted mean, variance, and SD of ISEI for each respondent
+dfreg <- dfreg %>%
+  rowwise() %>%  # Operate row-by-row
+  mutate(
+    # Step 1: Total number of known people (sum of all n_* variables)
+    total_n = sum(
+      n_doctor, n_ceo, n_lawyer, n_univprof, n_account, n_secret,
+      n_shopassi, n_kinder, n_waiter, n_carmech, n_taxi, n_stvend, n_cleaner,
+      na.rm = TRUE  # Ignore NAs when summing
+    ),
+
+    # Step 2: Weighted mean of ISEI (sum(isei * n) / total_n)
+    mean_isei = sum(
+      isei_doctor   * n_doctor,
+      isei_ceo      * n_ceo,
+      isei_lawyer   * n_lawyer,
+      isei_univprof * n_univprof,
+      isei_account  * n_account,
+      isei_secret   * n_secret,
+      isei_shopassi * n_shopassi,
+      isei_kinder   * n_kinder,
+      isei_waiter   * n_waiter,
+      isei_carmech  * n_carmech,
+      isei_taxi     * n_taxi,
+      isei_stvend   * n_stvend,
+      isei_cleaner  * n_cleaner,
+      na.rm = TRUE
+    ) / total_n,
+
+    # Step 3: Weighted variance: sum(w * (x - mean)^2) / total_n
+    var_isei = sum(
+      n_doctor   * (isei_doctor   - mean_isei)^2,
+      n_ceo      * (isei_ceo      - mean_isei)^2,
+      n_lawyer   * (isei_lawyer   - mean_isei)^2,
+      n_univprof * (isei_univprof - mean_isei)^2,
+      n_account  * (isei_account  - mean_isei)^2,
+      n_secret   * (isei_secret   - mean_isei)^2,
+      n_shopassi * (isei_shopassi - mean_isei)^2,
+      n_kinder   * (isei_kinder   - mean_isei)^2,
+      n_waiter   * (isei_waiter   - mean_isei)^2,
+      n_carmech  * (isei_carmech  - mean_isei)^2,
+      n_taxi     * (isei_taxi     - mean_isei)^2,
+      n_stvend   * (isei_stvend   - mean_isei)^2,
+      n_cleaner  * (isei_cleaner  - mean_isei)^2,
+      na.rm = TRUE
+    ) / total_n,
+
+    # Step 4: Standard deviation = square root of variance
+    sd_isei = sqrt(var_isei)
+  ) %>%
+  ungroup()
+dfreg$isei_cv <- (dfreg$sd_isei/dfreg$mean_isei)*100;summary(dfreg$isei_cv)
+
+# Network entropy---------------------------------------------------------------
+# Step 3: Compute Entropy separately
+n_vars <- c("n_doctor", "n_ceo", "n_lawyer", "n_univprof", "n_account", 
+            "n_secret", "n_shopassi", "n_kinder", "n_waiter", 
+            "n_carmech", "n_taxi", "n_stvend", "n_cleaner")
+dfreg <- 
+  dfreg %>%
+  rowwise() %>%
+  mutate(
+    entropy_contacts = {
+      p_i <- c_across(all_of(n_vars))/total_n
+      p_i <- p_i[p_i > 0]  # Avoid log(0)
+      sum(p_i * log(p_i), na.rm = TRUE) * (-1)
+    }
+  ) %>%
+  ungroup()
+dfreg$entropy_contacts <- dfreg$entropy_contacts/log(13) # Normalize entropy (0-1)
+
+# Network entropy + unemployed -------------------------------------------------
+n_vars <- c("n_doctor", "n_ceo", "n_lawyer", "n_univprof", "n_account",
+            "n_secret", "n_shopassi", "n_kinder", "n_waiter",
+            "n_carmech", "n_taxi", "n_stvend", "n_cleaner","n_unemploy")
+
+dfreg$n_unemploy <- as.numeric(car::recode(dfreg$r03_08,"1=0;2=1;3=3;4=6;5=9;6=13;7=17"))
+dfreg <-
+  dfreg %>%
+  rowwise() %>%
+  mutate(
+    entropy_unemployed = {
+      p_i <- c_across(all_of(n_vars))/(total_n+n_unemploy)
+      p_i <- p_i[p_i > 0]  # Avoid log(0)
+      sum(p_i * log(p_i), na.rm = TRUE) * (-1)
+    }
+  ) %>%
+  ungroup()
+dfreg$entropy_unemployed <- dfreg$entropy_unemployed/log(14) # Normalize entropy (0-1)
+
+# Market justice preference index ----------------------------------------------
+dfreg$market<- rowMeans(dfreg[,c("just_educ","just_salud","just_pension")],na.rm = T)
+sjlabelled::set_label(dfreg$market) <- "Market-based distribution of social services (3 items)"
+
+library(tidyr)
+df_filled <- dfreg %>%
+  arrange(idencuesta, ola) %>%      # ordenar!
+  group_by(idencuesta) %>%
+  fill(market, .direction = "down") %>%   # LOCF
+  ungroup()
+
+
+# Meritocracy perception-------------------------------------------------------
+dfreg$merit<- rowMeans(dfreg[,c("effort","talent")],na.rm = T)
+
+dfreg$mfam<- dfreg$d05_01 
+dfreg$mtdu<- dfreg$d05_04 
+
+# Economic inequality perception-------------------------------------------------------
+dfreg$perineq
+dfreg$percgap
+
+# Scale up network size -------------------------------------------------------
+dfreg %>% select(starts_with("r04_")) %>% sjlabelled::get_label() # common names
+dfreg$n_hernan  <- as.numeric(car::recode(dfreg$r04_01,"1=0;2=1;3=3;4=6;5=9;6=13;7=17"))
+dfreg$n_ignacio <- as.numeric(car::recode(dfreg$r04_02,"1=0;2=1;3=3;4=6;5=9;6=13;7=17"))
+dfreg$n_ximena  <- as.numeric(car::recode(dfreg$r04_03,"1=0;2=1;3=3;4=6;5=9;6=13;7=17"))
+dfreg$n_viviana <- as.numeric(car::recode(dfreg$r04_04,"1=0;2=1;3=3;4=6;5=9;6=13;7=17"))
+
+n_commonnames<- c("n_hernan","n_ignacio","n_ximena","n_viviana")
+dfreg$n_commonnames <- rowSums(x = dplyr::select(dfreg,n_commonnames),na.rm = T)
+summary(dfreg$n_commonnames)
+
+dfreg %>% select(starts_with("r03_")) %>% sjlabelled::get_label()# social groups
+dfreg$n_priest  <- as.numeric(car::recode(dfreg$r03_01,"1=0;2=1;3=3;4=6;5=9;6=13;7=17"))
+dfreg$n_mapuche <- as.numeric(car::recode(dfreg$r03_02,"1=0;2=1;3=3;4=6;5=9;6=13;7=17"))
+dfreg$n_udi     <- as.numeric(car::recode(dfreg$r03_03,"1=0;2=1;3=3;4=6;5=9;6=13;7=17"))
+dfreg$n_immigrant <- as.numeric(car::recode(dfreg$r03_04,"1=0;2=1;3=3;4=6;5=9;6=13;7=17"))
+dfreg$n_pcomu <- as.numeric(car::recode(dfreg$r03_05,"1=0;2=1;3=3;4=6;5=9;6=13;7=17"))
+dfreg$n_pdc <- as.numeric(car::recode(dfreg$r03_06,"1=0;2=1;3=3;4=6;5=9;6=13;7=17"))
+dfreg$n_gay <- as.numeric(car::recode(dfreg$r03_07,"1=0;2=1;3=3;4=6;5=9;6=13;7=17"))
+dfreg$n_unemploy <- as.numeric(car::recode(dfreg$r03_08,"1=0;2=1;3=3;4=6;5=9;6=13;7=17"))
+
+n_socialgroups <- c("n_priest","n_mapuche","n_udi","n_immigrant","n_pcomu","n_pdc","n_gay","n_unemploy")
+dfreg$n_socialgroups <- rowSums(x = dplyr::select(dfreg,n_socialgroups),na.rm = T)
+summary(dfreg$n_socialgroups)
+tab_corr(dfreg %>% select(n_unemploy,know_total),triangle = "upper")
+
+# Calculate the network size different generators------------------------------
+
+# Occupations + common names
+dfreg$n_ocup_cnames<- rowSums(x = dplyr::select(dfreg,c(n_total,n_commonnames)),na.rm = T)
+# Occupations + common names + social groups
+dfreg$n_ocup_cnames_sgroups<- rowSums(x = dplyr::select(dfreg,c(n_total,n_commonnames,n_socialgroups)),na.rm = T)
+
+
+dfreg %>% select(n_total,n_ocup_cnames,n_ocup_cnames_sgroups) %>% tab_corr()
+# Population size: occupations
+grpsize1 = cbind(
+  grpsize1.1 =23782   , # Gerente de Empresa Grande
+  grpsize1.2 =106166  , # Vendedor ambulante
+  grpsize1.3 =203951  , # Secretaria(o)
+  grpsize1.4 =97512   , # Mecanico de autos
+  grpsize1.5 =467594  , # Vendedor de tienda
+  grpsize1.6 =24940   , # Abogado(a)
+  grpsize1.7 =303848  , # Aseador(a) de oficina
+  grpsize1.8 =21329   , # Medico
+  grpsize1.9 =71413   , # Parvularia
+  grpsize1.10 =166745 , # Chofer de Taxi
+  grpsize1.11 =70664  , # Camarero o mozo
+  grpsize1.12 =85587  , # Contador(a)
+  grpsize1.13 =28961   # Profesor universitario
+)
+grpsum1 = sum(grpsize1);grpsum1
+# Population size: occupations + common names
+grpsize2 = cbind(
+  grpsize1.1 =23782   , # Gerente de Empresa Grande
+  grpsize1.2 =106166  , # Vendedor ambulante
+  grpsize1.3 =203951  , # Secretaria(o)
+  grpsize1.4 =97512   , # Mecanico de autos
+  grpsize1.5 =467594  , # Vendedor de tienda
+  grpsize1.6 =24940   , # Abogado(a)
+  grpsize1.7 =303848  , # Aseador(a) de oficina
+  grpsize1.8 =21329   , # Medico
+  grpsize1.9 =71413   , # Parvularia
+  grpsize1.10 =166745 , # Chofer de Taxi
+  grpsize1.11 =70664  , # Camarero o mozo
+  grpsize1.12 =85587  , # Contador(a)
+  grpsize1.13 =28961,   # Profesor universitario
+  grpsize1.14 =53751  , #Hernan
+  grpsize1.15 =489641 , #Ignacio
+  grpsize1.16 =19879  , #Ximena
+  grpsize1.17 =30280  , #Viviana
+  grpsize1.18 =2375   , #Sacerdote
+  grpsize1.19 =1710446  #Mapuche
+)
+grpsum2 = sum(grpsize2);grpsum2
+
+# Population size: occupations + common names + social groups
+grpsize3 = cbind(
+  grpsize1.1 =23782   , # Gerente de Empresa Grande
+  grpsize1.2 =106166  , # Vendedor ambulante
+  grpsize1.3 =203951  , # Secretaria(o)
+  grpsize1.4 =97512   , # Mecanico de autos
+  grpsize1.5 =467594  , # Vendedor de tienda
+  grpsize1.6 =24940   , # Abogado(a)
+  grpsize1.7 =303848  , # Aseador(a) de oficina
+  grpsize1.8 =21329   , # Medico
+  grpsize1.9 =71413   , # Parvularia
+  grpsize1.10 =166745 , # Chofer de Taxi
+  grpsize1.11 =70664  , # Camarero o mozo
+  grpsize1.12 =85587  , # Contador(a)
+  grpsize1.13 =28961,   # Profesor universitario
+  grpsize1.14 =53751  , #Hernan
+  grpsize1.15 =489641 , #Ignacio
+  grpsize1.16 =19879  , #Ximena
+  grpsize1.17 =30280  , #Viviana
+  grpsize1.18 =2375   , #Sacerdote
+  grpsize1.19 =1710446, #Mapuche
+  grpsize1.20 =40990  , #Miembro UDI
+  grpsize1.21 =125192 , #Inmigrante peruano
+  grpsize1.22 =52356  , #Miembro PC
+  grpsize1.23 =29719  , #Miembro DC
+  grpsize1.24 =619885 , #Homosexual No actualizado
+  grpsize1.25 =527565   #Desempleado
+)
+grpsum3 = sum(grpsize3);grpsum3
+
+dfreg$scaleup1 = (dfreg$n_total/grpsum1) * 18191884 #poblacion chilena
+dfreg$scaleup2 = (dfreg$n_ocup_cnames/grpsum2) * 18191884 #poblacion chilena
+dfreg$scaleup3 = (dfreg$n_ocup_cnames_sgroups/grpsum3) * 18191884 #poblacion chilena
+
+# Set Analytical sample-------------------------------------------------------------
+df1 <-  
+dfreg %>%
+  filter(ola %in% c(1,3,5,7)) %>%
+  # filter(m45==1) %>%
+  # filter(m02 %in% c(1,2,3)) %>% # in labor market
+  # filter(m02 %in% c(1,2,3,6)) %>% # economically active
+  # filter(m02 %in% c(1,2,3,6,7)) %>% # economically active + careworkers
+  # filter(m02 %in% c(1,2,3,6,5)) %>% # economically active + pensioner (Those who are or have been in the labor market)
+  # filter(m02 %in% c(1,2,3,6,5,7)) %>% # economically active + pensioner + careworker
+  # filter(!(isei3res_na == 99 & m02 %in% c(1,2,3))) %>% # Those who have occupation are in the labor market, and those who does not have ISCO are the outsiders (houselabor, retired, students).
+  filter(muestra==1 & idencuesta!=3577497540) %>%
+  select(id="idencuesta",ola,muestra,
+         atricion=tipo_atricion,
+         entropy_contacts,
+         sd_isei,iqvclass,crossclass,isei_range,
+         scaleup1,scaleup2,scaleup3,
+         num_high,
+         num_middle,
+         num_low,
+         know_total,
+         isei_avg=mean_isei,
+         n_total,
+         n_unemploy,
+         just_educ,
+         just_salud,
+         just_pension,
+         market,
+         perineq,effort,talent,
+         percgaplog,percgap,percobr,percger,justger,justobr,
+         isei=isei3res_na,
+         iseiavg3,
+         isei_c,
+         isei_c_groups,
+         isco03_neet,
+         isco03b_neet,
+         isco03c_neet,
+         isco03d_neet,         
+         isco_father,isco08_1lvl,
+         egp3,
+         # isco03ine_neet,
+         # egp4_hh,
+         # sesclass,
+         age=m0_edad,
+         sex=sexo_fx,
+         migrationw1,parenteducw1,strong_tie,
+         partner,
+         m02,
+         weights1=ponderador_long_total,
+         ponderador02,
+         ) %>%
+  # mutate(income=log(income)) %>% filter(!is.infinite(income)) %>%
+  filter(age>=15) %>% # The INE classifies and characterizes all persons of working age (15 years and older), according to their relationship with the labor force, identifying those who are in the labor force (employed and unemployed) and those who are not (formerly known as "inactive").
+  arrange(ola)  %>% 
+  group_by(id) %>% 
+  mutate(observations=n(),
+         time = as.numeric(ola));dim((na.omit(df1)))
+
+# Mobility profiles (individual by ISCO08 alternative A) -----------------------------------------------
+{df1$mobility <- car::recode(df1$isco03_neet,"c(4,NA)=0")
+df1$mobility <- as.numeric(df1$mobility)+1
+df1 <- 
+df1 %>%
+  group_by(id) %>%
+  mutate(
+    n_obs   = n(),                                # total waves per person
+    n_mob1  = sum(mobility == 1, na.rm = TRUE),   # how many of those waves have mobility==1
+    n_mob2  = sum(mobility == 2, na.rm = TRUE),   # how many of those waves have mobility==2
+    n_mob3  = sum(mobility == 3, na.rm = TRUE),   # how many of those waves have mobility==3
+    n_mob4  = sum(mobility == 4, na.rm = TRUE),   # how many of those waves have mobility==4    
+    prop_mob1 = n_mob1 / n_obs,                   # optional: the share of waves in mobility==1
+    prop_mob2 = n_mob2 / n_obs,                   # optional: the share of waves in mobility==2
+    prop_mob3 = n_mob3 / n_obs,                   # optional: the share of waves in mobility==3
+    prop_mob4 = n_mob4 / n_obs,                   # optional: the share of waves in mobility==4    
+  ) %>%
+  ungroup()
+
+mobility_proportion <- df1 %>% select(id,mobility,n_obs,n_mob1,prop_mob1,n_mob2,prop_mob2,n_mob3,prop_mob3,n_mob4,prop_mob4) %>% arrange(id)
+# NEET =  not in employment, education or training
+# Source: https://www.oecd.org/en/data/indicators/youth-not-in-employment-education-or-training-neet.html
+{isei_mobility <- df1 %>%
+  arrange(id, time) %>%
+  group_by(id) %>%
+  summarise(
+    isei_first = first(mobility[!is.na(mobility)]),
+    isei_last  = last(mobility[!is.na(mobility)]),
+    isei_mode  = mode(mobility[!is.na(mobility)]),
+    n_obs=mean(n_obs),
+    prop_mob1= mean(prop_mob1),
+    prop_mob2= mean(prop_mob2),
+    prop_mob3= mean(prop_mob3),
+    prop_mob4= mean(prop_mob4),
+  ) %>%
+  mutate(
+    mobility_cat = case_when(
+      isei_first == 1 & isei_last == 1 ~ "Stable: NEET",
+      isei_first == 2 & isei_last == 2 ~ "Stable: low",
+      isei_first == 3 & isei_last == 3 ~ "Stable: middle",
+      isei_first == 4 & isei_last == 4 ~ "Stable: high",
+      isei_first == 2 & isei_last == 3 ~ "Upward (L to M)",
+      isei_first == 3 & isei_last == 4 ~ "Upward (M to H)",
+      isei_first == 2 & isei_last == 4 ~ "Upward (L to H)",
+      isei_first == 1 & isei_last %in% c(4,3,2) ~ "Upward (NEET to Any)",            
+      isei_first == 4 & isei_last == 3 ~ "Downward (H to M)",
+      isei_first == 4 & isei_last == 2 ~ "Downward (H to L)",
+      isei_first == 3 & isei_last == 2 ~ "Downward (M to L)",
+      isei_first %in% c(4,3,2) & isei_last == 1 ~ "Downward (Any to NEET)",      
+      TRUE                             ~ NA_character_
+    ),
+    moves=abs(isei_first-isei_last) # for those who are mobile, number of absolute rungs (0 to 3)
+  ) %>%
+  mutate(mobility_cat = factor(
+    mobility_cat,
+  )) %>% 
+ arrange(-n_obs)
+}
+frq(isei_mobility$mobility_cat)
+table(isei_mobility$mobility_cat,isei_mobility$n_obs)
+mobility_categories<- c("Downward (Any to NEET)","Downward (H to L)","Downward (H to M)","Downward (M to L)",
+  "Upward (L - H)","Upward (L - M)","Upward (M - H)","Upward (NEET to Any)")  
+# Individuals with more than 75% of the time in NEET, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility$toNEET <- ifelse(isei_mobility$prop_mob1 >=0.75 & isei_mobility$n_obs>=3 & isei_mobility$mobility_cat %in% mobility_categories,1,0)
+# Individuals with more than 75% of the time in Low, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility$toStLow <- ifelse(isei_mobility$prop_mob2 >=0.75 & isei_mobility$n_obs>=3 & isei_mobility$mobility_cat %in% mobility_categories,1,0)
+# Individuals with more than 75% of the time in Middle, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility$toStMid <- ifelse(isei_mobility$prop_mob3 >=0.75 & isei_mobility$n_obs>=3 & isei_mobility$mobility_cat %in% mobility_categories,1,0)
+# Individuals with more than 75% of the time in High, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility$toStHig <- ifelse(isei_mobility$prop_mob4 >=0.75 & isei_mobility$n_obs>=3 & isei_mobility$mobility_cat %in% mobility_categories,1,0)
+isei_mobility$mobility_cat_adj <- isei_mobility$mobility_cat
+isei_mobility$mobility_cat_adj[isei_mobility$toNEET==1] <- "Stable: NEET"
+isei_mobility$mobility_cat_adj[isei_mobility$toStLow==1] <-"Stable: low"
+isei_mobility$mobility_cat_adj[isei_mobility$toStMid==1] <-"Stable: middle" 
+isei_mobility$mobility_cat_adj[isei_mobility$toStHig==1] <-"Stable: high" 
+
+isei_mobility_isco <- isei_mobility
+isei_mobility_isco <- isei_mobility_isco %>% rename(mobility_cat_adj_isco3=mobility_cat_adj,mobility_cat_unadj=mobility_cat)
+frq(isei_mobility_isco$mobility_cat_adj_isco3)
+}
+
+# Mobility profiles (individual by ISCO08 Alternative B) -----------------------
+{frq(df1$isco03b_neet)
+df1$mobility <- car::recode(df1$isco03b_neet,"c(4,NA)=0")
+df1$mobility <- as.numeric(df1$mobility)+1
+df1 <- 
+df1 %>%
+  group_by(id) %>%
+  mutate(
+    n_obs   = n(),                                # total waves per person
+    n_mob1  = sum(mobility == 1, na.rm = TRUE),   # how many of those waves have mobility==1
+    n_mob2  = sum(mobility == 2, na.rm = TRUE),   # how many of those waves have mobility==2
+    n_mob3  = sum(mobility == 3, na.rm = TRUE),   # how many of those waves have mobility==3
+    n_mob4  = sum(mobility == 4, na.rm = TRUE),   # how many of those waves have mobility==4    
+    prop_mob1 = n_mob1 / n_obs,                   # optional: the share of waves in mobility==1
+    prop_mob2 = n_mob2 / n_obs,                   # optional: the share of waves in mobility==2
+    prop_mob3 = n_mob3 / n_obs,                   # optional: the share of waves in mobility==3
+    prop_mob4 = n_mob4 / n_obs,                   # optional: the share of waves in mobility==4    
+  ) %>%
+  ungroup()
+
+mobility_proportion <- df1 %>% select(id,mobility,n_obs,n_mob1,prop_mob1,n_mob2,prop_mob2,n_mob3,prop_mob3,n_mob4,prop_mob4) %>% arrange(id)
+# NEET =  not in employment, education or training
+# Source: https://www.oecd.org/en/data/indicators/youth-not-in-employment-education-or-training-neet.html
+{isei_mobility <- df1 %>%
+  arrange(id, time) %>%
+  group_by(id) %>%
+  summarise(
+    isei_first = first(mobility[!is.na(mobility)]),
+    isei_last  = last(mobility[!is.na(mobility)]),
+    isei_mode  = mode(mobility[!is.na(mobility)]),
+    n_obs=mean(n_obs),
+    prop_mob1= mean(prop_mob1),
+    prop_mob2= mean(prop_mob2),
+    prop_mob3= mean(prop_mob3),
+    prop_mob4= mean(prop_mob4),
+  ) %>%
+  mutate(
+    mobility_cat = case_when(
+      isei_first == 1 & isei_last == 1 ~ "Stable: NEET",
+      isei_first == 2 & isei_last == 2 ~ "Stable: low",
+      isei_first == 3 & isei_last == 3 ~ "Stable: middle",
+      isei_first == 4 & isei_last == 4 ~ "Stable: high",
+      isei_first == 2 & isei_last == 3 ~ "Upward (L to M)",# 1 position
+      isei_first == 3 & isei_last == 4 ~ "Upward (M to H)",# 1 position
+      isei_first == 2 & isei_last == 4 ~ "Upward (L to H)",# 2 positions
+      isei_first == 1 & isei_last %in% c(4,3,2) ~ "Upward (NEET to Any)",            
+      isei_first == 4 & isei_last == 3 ~ "Downward (H to M)",
+      isei_first == 4 & isei_last == 2 ~ "Downward (H to L)",
+      isei_first == 3 & isei_last == 2 ~ "Downward (M to L)",
+      isei_first %in% c(4,3,2) & isei_last == 1 ~ "Downward (Any to NEET)",      
+      TRUE                             ~ NA_character_
+    ),
+  ) %>%
+  mutate(mobility_cat = factor(
+    mobility_cat,
+  )) %>% 
+ arrange(-n_obs)
+}
+frq(isei_mobility$mobility_cat)
+table(isei_mobility$mobility_cat,isei_mobility$n_obs)
+
+mobility_categories<- c("Downward (Any to NEET)","Downward (H to L)","Downward (H to M)","Downward (M to L)",
+  "Upward (L - H)","Upward (L - M)","Upward (M - H)","Upward (NEET to Any)")  
+# Individuals with more than 75% of the time in NEET, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility$toNEET <- ifelse(isei_mobility$prop_mob1 >=0.75 & isei_mobility$n_obs>=3 & isei_mobility$mobility_cat %in% mobility_categories,1,0)
+# Individuals with more than 75% of the time in Low, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility$toStLow <- ifelse(isei_mobility$prop_mob2 >=0.75 & isei_mobility$n_obs>=3 & isei_mobility$mobility_cat %in% mobility_categories,1,0)
+# Individuals with more than 75% of the time in Middle, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility$toStMid <- ifelse(isei_mobility$prop_mob3 >=0.75 & isei_mobility$n_obs>=3 & isei_mobility$mobility_cat %in% mobility_categories,1,0)
+# Individuals with more than 75% of the time in High, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility$toStHig <- ifelse(isei_mobility$prop_mob4 >=0.75 & isei_mobility$n_obs>=3 & isei_mobility$mobility_cat %in% mobility_categories,1,0)
+isei_mobility$mobility_cat_adj <- isei_mobility$mobility_cat
+isei_mobility$mobility_cat_adj[isei_mobility$toNEET==1] <- "Stable: NEET"
+isei_mobility$mobility_cat_adj[isei_mobility$toStLow==1] <-"Stable: low"
+isei_mobility$mobility_cat_adj[isei_mobility$toStMid==1] <-"Stable: middle" 
+isei_mobility$mobility_cat_adj[isei_mobility$toStHig==1] <-"Stable: high" 
+
+isei_mobility_iscob <- isei_mobility
+isei_mobility_iscob <- isei_mobility_iscob %>% rename(mobility_cat_adj_isco3b=mobility_cat_adj)
+frq(isei_mobility_iscob$mobility_cat_adj_isco3b)
+}
+
+# Mobility profiles (individual by ISCO08 Alternative C) -----------------------
+{frq(df1$isco03c_neet)
+df1$mobility <- car::recode(df1$isco03c_neet,"c(4,NA)=0")
+df1$mobility <- as.numeric(df1$mobility)+1
+df1 <- 
+df1 %>%
+  group_by(id) %>%
+  mutate(
+    n_obs   = n(),                                # total waves per person
+    n_mob1  = sum(mobility == 1, na.rm = TRUE),   # how many of those waves have mobility==1
+    n_mob2  = sum(mobility == 2, na.rm = TRUE),   # how many of those waves have mobility==2
+    n_mob3  = sum(mobility == 3, na.rm = TRUE),   # how many of those waves have mobility==3
+    n_mob4  = sum(mobility == 4, na.rm = TRUE),   # how many of those waves have mobility==4    
+    prop_mob1 = n_mob1 / n_obs,                   # optional: the share of waves in mobility==1
+    prop_mob2 = n_mob2 / n_obs,                   # optional: the share of waves in mobility==2
+    prop_mob3 = n_mob3 / n_obs,                   # optional: the share of waves in mobility==3
+    prop_mob4 = n_mob4 / n_obs,                   # optional: the share of waves in mobility==4    
+  ) %>%
+  ungroup()
+
+mobility_proportion <- df1 %>% select(id,mobility,n_obs,n_mob1,prop_mob1,n_mob2,prop_mob2,n_mob3,prop_mob3,n_mob4,prop_mob4) %>% arrange(id)
+# NEET =  not in employment, education or training
+# Source: https://www.oecd.org/en/data/indicators/youth-not-in-employment-education-or-training-neet.html
+{isei_mobility <- df1 %>%
+  arrange(id, time) %>%
+  group_by(id) %>%
+  summarise(
+    isei_first = first(mobility[!is.na(mobility)]),
+    isei_last  = last(mobility[!is.na(mobility)]),
+    isei_mode  = mode(mobility[!is.na(mobility)]),
+    n_obs=mean(n_obs),
+    prop_mob1= mean(prop_mob1),
+    prop_mob2= mean(prop_mob2),
+    prop_mob3= mean(prop_mob3),
+    prop_mob4= mean(prop_mob4),
+  ) %>%
+  mutate(
+    mobility_cat = case_when(
+      isei_first == 1 & isei_last == 1 ~ "Stable: NEET",
+      isei_first == 2 & isei_last == 2 ~ "Stable: low",
+      isei_first == 3 & isei_last == 3 ~ "Stable: middle",
+      isei_first == 4 & isei_last == 4 ~ "Stable: high",
+      isei_first == 2 & isei_last == 3 ~ "Upward (L to M)",
+      isei_first == 3 & isei_last == 4 ~ "Upward (M to H)",
+      isei_first == 2 & isei_last == 4 ~ "Upward (L to H)",
+      isei_first == 1 & isei_last %in% c(4,3,2) ~ "Upward (NEET to Any)",            
+      isei_first == 4 & isei_last == 3 ~ "Downward (H to M)",
+      isei_first == 4 & isei_last == 2 ~ "Downward (H to L)",
+      isei_first == 3 & isei_last == 2 ~ "Downward (M to L)",
+      isei_first %in% c(4,3,2) & isei_last == 1 ~ "Downward (Any to NEET)",      
+      TRUE                             ~ NA_character_
+    )
+  ) %>%
+  mutate(mobility_cat = factor(
+    mobility_cat,
+  )) %>% 
+ arrange(-n_obs)
+}
+frq(isei_mobility$mobility_cat)
+table(isei_mobility$mobility_cat,isei_mobility$n_obs)
+mobility_categories<- c("Downward (Any to NEET)","Downward (H to L)","Downward (H to M)","Downward (M to L)",
+  "Upward (L - H)","Upward (L - M)","Upward (M - H)","Upward (NEET to Any)")  
+# Individuals with more than 75% of the time in NEET, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility$toNEET <- ifelse(isei_mobility$prop_mob1 >=0.75 & isei_mobility$n_obs>=3 & isei_mobility$mobility_cat %in% mobility_categories,1,0)
+# Individuals with more than 75% of the time in Low, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility$toStLow <- ifelse(isei_mobility$prop_mob2 >=0.75 & isei_mobility$n_obs>=3 & isei_mobility$mobility_cat %in% mobility_categories,1,0)
+# Individuals with more than 75% of the time in Middle, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility$toStMid <- ifelse(isei_mobility$prop_mob3 >=0.75 & isei_mobility$n_obs>=3 & isei_mobility$mobility_cat %in% mobility_categories,1,0)
+# Individuals with more than 75% of the time in High, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility$toStHig <- ifelse(isei_mobility$prop_mob4 >=0.75 & isei_mobility$n_obs>=3 & isei_mobility$mobility_cat %in% mobility_categories,1,0)
+isei_mobility$mobility_cat_adj <- isei_mobility$mobility_cat
+isei_mobility$mobility_cat_adj[isei_mobility$toNEET==1] <- "Stable: NEET"
+isei_mobility$mobility_cat_adj[isei_mobility$toStLow==1] <-"Stable: low"
+isei_mobility$mobility_cat_adj[isei_mobility$toStMid==1] <-"Stable: middle" 
+isei_mobility$mobility_cat_adj[isei_mobility$toStHig==1] <-"Stable: high" 
+
+isei_mobility_iscoc <- isei_mobility
+isei_mobility_iscoc <- isei_mobility_iscoc %>% rename(mobility_cat_adj_isco3c=mobility_cat_adj)
+frq(isei_mobility_iscoc$mobility_cat_adj_isco3c)
+}
+
+# Mobility profiles (individual by ISCO08 Alternative D) -----------------------
+{frq(df1$isco03d_neet)
+df1$mobility <- car::recode(df1$isco03d_neet,"c(4,NA)=0")
+df1$mobility <- as.numeric(df1$mobility)+1
+df1 <- 
+df1 %>%
+  group_by(id) %>%
+  mutate(
+    n_obs   = n(),                                # total waves per person
+    n_mob1  = sum(mobility == 1, na.rm = TRUE),   # how many of those waves have mobility==1
+    n_mob2  = sum(mobility == 2, na.rm = TRUE),   # how many of those waves have mobility==2
+    n_mob3  = sum(mobility == 3, na.rm = TRUE),   # how many of those waves have mobility==3
+    n_mob4  = sum(mobility == 4, na.rm = TRUE),   # how many of those waves have mobility==4    
+    prop_mob1 = n_mob1 / n_obs,                   # optional: the share of waves in mobility==1
+    prop_mob2 = n_mob2 / n_obs,                   # optional: the share of waves in mobility==2
+    prop_mob3 = n_mob3 / n_obs,                   # optional: the share of waves in mobility==3
+    prop_mob4 = n_mob4 / n_obs,                   # optional: the share of waves in mobility==4    
+  ) %>%
+  ungroup()
+
+mobility_proportion <- df1 %>% select(id,mobility,n_obs,n_mob1,prop_mob1,n_mob2,prop_mob2,n_mob3,prop_mob3,n_mob4,prop_mob4) %>% arrange(id)
+# NEET =  not in employment, education or training
+# Source: https://www.oecd.org/en/data/indicators/youth-not-in-employment-education-or-training-neet.html
+{isei_mobility <- df1 %>%
+  arrange(id, time) %>%
+  group_by(id) %>%
+  summarise(
+    isei_first = first(mobility[!is.na(mobility)]),
+    isei_last  = last(mobility[!is.na(mobility)]),
+    isei_mode  = mode(mobility[!is.na(mobility)]),
+    n_obs=mean(n_obs),
+    prop_mob1= mean(prop_mob1),
+    prop_mob2= mean(prop_mob2),
+    prop_mob3= mean(prop_mob3),
+    prop_mob4= mean(prop_mob4),
+  ) %>%
+  mutate(
+    mobility_cat = case_when(
+      isei_first == 1 & isei_last == 1 ~ "Stable: NEET",
+      isei_first == 2 & isei_last == 2 ~ "Stable: low",
+      isei_first == 3 & isei_last == 3 ~ "Stable: middle",
+      isei_first == 4 & isei_last == 4 ~ "Stable: high",
+      isei_first == 2 & isei_last == 3 ~ "Upward (L to M)",
+      isei_first == 3 & isei_last == 4 ~ "Upward (M to H)",
+      isei_first == 2 & isei_last == 4 ~ "Upward (L to H)",
+      isei_first == 1 & isei_last %in% c(4,3,2) ~ "Upward (NEET to Any)",            
+      isei_first == 4 & isei_last == 3 ~ "Downward (H to M)",
+      isei_first == 4 & isei_last == 2 ~ "Downward (H to L)",
+      isei_first == 3 & isei_last == 2 ~ "Downward (M to L)",
+      isei_first %in% c(4,3,2) & isei_last == 1 ~ "Downward (Any to NEET)",      
+      TRUE                             ~ NA_character_
+    )
+  ) %>%
+  mutate(mobility_cat = factor(
+    mobility_cat,
+  )) %>% 
+ arrange(-n_obs)
+}
+frq(isei_mobility$mobility_cat)
+table(isei_mobility$mobility_cat,isei_mobility$n_obs)
+mobility_categories<- c("Downward (Any to NEET)","Downward (H to L)","Downward (H to M)","Downward (M to L)",
+  "Upward (L - H)","Upward (L - M)","Upward (M - H)","Upward (NEET to Any)")  
+# Individuals with more than 75% of the time in NEET, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility$toNEET <- ifelse(isei_mobility$prop_mob1 >=0.75 & isei_mobility$n_obs>=3 & isei_mobility$mobility_cat %in% mobility_categories,1,0)
+# Individuals with more than 75% of the time in Low, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility$toStLow <- ifelse(isei_mobility$prop_mob2 >=0.75 & isei_mobility$n_obs>=3 & isei_mobility$mobility_cat %in% mobility_categories,1,0)
+# Individuals with more than 75% of the time in Middle, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility$toStMid <- ifelse(isei_mobility$prop_mob3 >=0.75 & isei_mobility$n_obs>=3 & isei_mobility$mobility_cat %in% mobility_categories,1,0)
+# Individuals with more than 75% of the time in High, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility$toStHig <- ifelse(isei_mobility$prop_mob4 >=0.75 & isei_mobility$n_obs>=3 & isei_mobility$mobility_cat %in% mobility_categories,1,0)
+isei_mobility$mobility_cat_adj <- isei_mobility$mobility_cat
+isei_mobility$mobility_cat_adj[isei_mobility$toNEET==1] <- "Stable: NEET"
+isei_mobility$mobility_cat_adj[isei_mobility$toStLow==1] <-"Stable: low"
+isei_mobility$mobility_cat_adj[isei_mobility$toStMid==1] <-"Stable: middle" 
+isei_mobility$mobility_cat_adj[isei_mobility$toStHig==1] <-"Stable: high" 
+
+isei_mobility_iscod <- isei_mobility
+isei_mobility_iscod <- isei_mobility_iscod %>% rename(mobility_cat_adj_isco3d=mobility_cat_adj)
+frq(isei_mobility_iscod$mobility_cat_adj_isco3d)
+}
+
+
+# Mobility profiles (individual by EGP 11 alternative A) -----------------------------------------------
+{df1$mobility <- car::recode(df1$egp3,"c(99,NA)=0")
+df1$mobility <- as.numeric(df1$mobility)
+df1 <- 
+df1 %>%
+  group_by(id) %>%
+  mutate(
+    n_obs   = n(),                                # total waves per person
+    n_mob1  = sum(mobility == 1, na.rm = TRUE),   # how many of those waves have mobility==1
+    n_mob2  = sum(mobility == 2, na.rm = TRUE),   # how many of those waves have mobility==2
+    n_mob3  = sum(mobility == 3, na.rm = TRUE),   # how many of those waves have mobility==3
+    n_mob4  = sum(mobility == 4, na.rm = TRUE),   # how many of those waves have mobility==4    
+    prop_mob1 = n_mob1 / n_obs,                   # optional: the share of waves in mobility==1
+    prop_mob2 = n_mob2 / n_obs,                   # optional: the share of waves in mobility==2
+    prop_mob3 = n_mob3 / n_obs,                   # optional: the share of waves in mobility==3
+    prop_mob4 = n_mob4 / n_obs,                   # optional: the share of waves in mobility==4    
+  ) %>%
+  ungroup()
+
+mobility_proportion <- df1 %>% select(id,mobility,n_obs,n_mob1,prop_mob1,n_mob2,prop_mob2,n_mob3,prop_mob3,n_mob4,prop_mob4) %>% arrange(id)
+# NEET =  not in employment, education or training
+# Source: https://www.oecd.org/en/data/indicators/youth-not-in-employment-education-or-training-neet.html
+{isei_mobility <- df1 %>%
+  arrange(id, time) %>%
+  group_by(id) %>%
+  summarise(
+    isei_first = first(mobility[!is.na(mobility)]),
+    isei_last  = last(mobility[!is.na(mobility)]),
+    isei_mode  = mode(mobility[!is.na(mobility)]),
+    n_obs=mean(n_obs),
+    prop_mob1= mean(prop_mob1),
+    prop_mob2= mean(prop_mob2),
+    prop_mob3= mean(prop_mob3),
+    prop_mob4= mean(prop_mob4),
+  ) %>%
+  mutate(
+    mobility_cat = case_when(
+      isei_first == 1 & isei_last == 1 ~ "Stable: NEET",
+      isei_first == 2 & isei_last == 2 ~ "Stable: low",
+      isei_first == 3 & isei_last == 3 ~ "Stable: middle",
+      isei_first == 4 & isei_last == 4 ~ "Stable: high",
+      isei_first == 2 & isei_last == 3 ~ "Upward (L to M)",
+      isei_first == 3 & isei_last == 4 ~ "Upward (M to H)",
+      isei_first == 2 & isei_last == 4 ~ "Upward (L to H)",
+      isei_first == 1 & isei_last %in% c(4,3,2) ~ "Upward (NEET to Any)",            
+      isei_first == 4 & isei_last == 3 ~ "Downward (H to M)",
+      isei_first == 4 & isei_last == 2 ~ "Downward (H to L)",
+      isei_first == 3 & isei_last == 2 ~ "Downward (M to L)",
+      isei_first %in% c(4,3,2) & isei_last == 1 ~ "Downward (Any to NEET)",      
+      TRUE                             ~ NA_character_
+    ),
+    moves=abs(isei_first-isei_last) # for those who are mobile, number of absolute rungs (0 to 3)
+  ) %>%
+  mutate(mobility_cat = factor(
+    mobility_cat,
+  )) %>% 
+ arrange(-n_obs)
+}
+frq(isei_mobility$mobility_cat)
+table(isei_mobility$mobility_cat,isei_mobility$n_obs)
+mobility_categories<- c("Downward (Any to NEET)","Downward (H to L)","Downward (H to M)","Downward (M to L)",
+  "Upward (L - H)","Upward (L - M)","Upward (M - H)","Upward (NEET to Any)")  
+# Individuals with more than 75% of the time in NEET, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility$toNEET <- ifelse(isei_mobility$prop_mob1 >=0.75 & isei_mobility$n_obs>=3 & isei_mobility$mobility_cat %in% mobility_categories,1,0)
+# Individuals with more than 75% of the time in Low, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility$toStLow <- ifelse(isei_mobility$prop_mob2 >=0.75 & isei_mobility$n_obs>=3 & isei_mobility$mobility_cat %in% mobility_categories,1,0)
+# Individuals with more than 75% of the time in Middle, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility$toStMid <- ifelse(isei_mobility$prop_mob3 >=0.75 & isei_mobility$n_obs>=3 & isei_mobility$mobility_cat %in% mobility_categories,1,0)
+# Individuals with more than 75% of the time in High, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility$toStHig <- ifelse(isei_mobility$prop_mob4 >=0.75 & isei_mobility$n_obs>=3 & isei_mobility$mobility_cat %in% mobility_categories,1,0)
+isei_mobility$mobility_cat_adj <- isei_mobility$mobility_cat
+isei_mobility$mobility_cat_adj[isei_mobility$toNEET==1] <- "Stable: NEET"
+isei_mobility$mobility_cat_adj[isei_mobility$toStLow==1] <-"Stable: low"
+isei_mobility$mobility_cat_adj[isei_mobility$toStMid==1] <-"Stable: middle" 
+isei_mobility$mobility_cat_adj[isei_mobility$toStHig==1] <-"Stable: high" 
+
+isei_mobility_egp3 <- isei_mobility
+isei_mobility_egp3 <- isei_mobility_egp3 %>% rename(mobility_cat_adj_egp3=mobility_cat_adj)
+frq(isei_mobility_egp3$mobility_cat_adj_egp3)
+}
+
+
+# Prepare final dataset---------------------------------------------------------
+df1 <-  df1 %>%
+  left_join(isei_mobility_isco %>% select(id,mobility_cat_unadj,mobility_cat_adj_isco3,moves), by = "id") 
+
+df1 <-  df1 %>%
+  left_join(isei_mobility_iscob %>% select(id,mobility_cat_adj_isco3b), by = "id") 
+
+df1 <-  df1 %>%
+  left_join(isei_mobility_iscoc %>% select(id,mobility_cat_adj_isco3c), by = "id") 
+
+df1 <-  df1 %>%
+  left_join(isei_mobility_iscod %>% select(id,mobility_cat_adj_isco3d), by = "id") 
+
+
+df1 <-  df1 %>%
+  left_join(isei_mobility_egp3 %>% select(id,mobility_cat_adj_egp3), by = "id") 
+
+
+dim((na.omit(df1)))
+
+save(df1,file = here::here("input/data/proc/analytic_panel_na.RData"))
+# df1 <-  df1 %>% na.omit(df1);dim(na.omit(df1))
+paneldata <- panelr::panel_data(df1, id = id, wave = time)
+save(paneldata,file = here::here("input/data/proc/analytic_panel_listwise.RData")) #listwise
+```
+

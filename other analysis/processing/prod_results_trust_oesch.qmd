@@ -1,0 +1,408 @@
+---
+title: "Vertical mobility (Oesch) and interpersonal trust: results"
+author: "Julio César Iturra-Sanhueza"
+date: today
+format:
+  html:
+    toc: true
+    code-fold: true
+    df-print: kable
+execute:
+  warning: false
+  message: false
+editor_options:
+  chunk_output_type: console
+---
+
+```{=html}
+<style>
+table { font-size: 12px; }
+th, td { padding: 1px 5px !important; }
+</style>
+```
+
+```{r setup}
+options(scipen = 999)
+if (!require("pacman")) install.packages("pacman")
+pacman::p_load(dplyr, tidyr, lme4, texreg, knitr, ggplot2)
+```
+
+## Design
+
+- **Data**: ELSOC 2016-2023, original (2016) and refreshment (2018) samples. Interpersonal trust is measured in every wave (7 waves); occupation, and therefore the Oesch class, only in 2016, 2018, 2021 and 2023. The mobility trajectory is a person-level (time-invariant) predictor attached to every wave with trust.
+- **Dependent variables**: trust index (mean of the three items, 0-1) and the three items: generalized trust (c02), altruism (c03) and fairness (c04), each coded 1 (trusting answer), 0.5 (it depends), 0 (distrusting answer).
+- **Table 1 (class in each wave)**: pooled OLS of trust on the Oesch-8 class held in each wave with occupation (2016, 2018, 2021, 2023), with retired, unemployed and other out of work as additional categories. Controls: years of schooling (centred at 12, complete secondary) and sex, wave dummies and the class x wave interaction. Weighted with the cross-sectional weight of each wave (`ponderador02`, adjusted by population and sex); standard errors clustered by respondent.
+- **Model (trajectories)**: hybrid multilevel model weighted with the longitudinal weight (`ponderador_long_total`) with a random intercept and a random slope of time, `(1 + year | id)`. Controls: university degree, sex, age, migration background, partner (within and between), years since 2016, ELSOC sample.
+- **Trajectory rule**: first vs last observed position (waves 1, 3, 5, 7), with the 75% rule (with three or more observations and at least 75% of them in one position, the person is stable in that position). At least two observed positions. *Stable* refers to the vertical position only (row in Part I, level in Part II); the work logic may change.
+- **People out of paid work (NEET)** (no occupation, `m02` 4-9) are kept. Out of paid work is not a vertical position:
+  - moving into or out of paid work is *entry into work* or *exit from work*, not upward or downward mobility;
+  - people out of paid work at the first and last observation are *stable retired*, *stable unemployed*, or *stable out of work, other/mixed* (students, domestic and care work, sick or disabled, inactive, or different statuses at each end).
+- **Robustness (Rule A)**: the main activity (`m02`) is asked in every wave, so moves into and out of paid work are also seen in 2017, 2019 and 2022. With the 7 waves, *entry into work* is split into *definitive entry* (one entry, no exit afterwards) and *intermittent*, and *exit from work* into *definitive exit* (one exit, no return) and *intermittent* (several moves in and out of paid work). All other categories are unchanged.
+- Standard errors in parentheses. \*\*\* p < 0.001, \*\* p < 0.01, \* p < 0.05, + p < 0.1.
+
+```{r data}
+load(here::here("input/data/proc/elsoc_long_clean.RData"))                    # elsoc_long
+if (!file.exists(here::here("other analysis/input/data/proc/elsoc_oesch.RData")))
+  source(here::here("other analysis/processing/prod_prep-oesch.R"))
+load(here::here("other analysis/input/data/proc/elsoc_oesch.RData"))               # oesch_long, oesch_traj
+
+years <- c(`1` = 2016, `2` = 2017, `3` = 2018, `4` = 2019, `5` = 2021, `6` = 2022, `7` = 2023)
+code_item <- function(x, trusting) {
+  x <- as.numeric(x)
+  dplyr::case_when(x == trusting ~ 1, x == 3 ~ 0.5, x %in% c(1, 2) ~ 0, TRUE ~ NA_real_)
+}
+# respondents ever in the armed forces (no Oesch class) are excluded
+militares <- oesch_long %>% filter(armed_forces) %>% pull(id) %>% unique()
+
+d <- as.data.frame(elsoc_long) %>%
+  filter(idencuesta != 3577497540, !idencuesta %in% militares, m0_edad >= 15) %>%
+  arrange(idencuesta, ola) %>%
+  group_by(idencuesta) %>%
+  # sex and nationality from the first wave of each respondent
+  mutate(sex_first = first(na.omit(as.numeric(m0_sexo))),
+         m45_first = first(na.omit(as.numeric(m45)))) %>%
+  ungroup() %>%
+  transmute(id = idencuesta, ola,
+            muestra = factor(muestra, 1:2, c("Original (2016)", "Refreshment (2018)")),
+            year_c = unname(years[as.character(ola)]) - 2016,
+            trust_c02 = code_item(c02, trusting = 1),
+            trust_c03 = code_item(c03, trusting = 1),
+            trust_c04 = code_item(c04, trusting = 2),
+            univ = ifelse(is.na(m01) | m01 %in% c(-888, -999), NA, as.numeric(m01 %in% c(9, 10))),
+            # years of schooling from m01, centred at 12 (complete secondary): none 0, primary incomplete 4,
+            # primary complete 8, secondary incomplete 10, secondary complete 12, technical tertiary incomplete 13,
+            # technical tertiary complete 14, university incomplete 14, university complete 17, postgraduate 19
+            educ_yrs = ifelse(as.numeric(m01) %in% 1:10, c(0, 4, 8, 10, 12, 13, 14, 14, 17, 19)[as.numeric(m01)], NA) - 12,
+            sex = as.numeric(sex_first == 2),                       # 1 = female
+            age = m0_edad,
+            migration = case_when(m45_first == 1 ~ 0, m45_first %in% 2:8 ~ 1),
+            partner = as.numeric(partner),
+            weights1 = ponderador_long_total,             # longitudinal weight (trajectory models)
+            w_cs = ponderador02) %>%                       # cross-sectional weight of each wave (pooled OLS, Table 1)
+  mutate(trust = (trust_c02 + trust_c03 + trust_c04) / 3) %>%
+  group_by(id) %>%
+  mutate(partner = ifelse(ola == 2 & is.na(partner), dplyr::lag(partner), partner)) %>%   # 2017 <- 2016
+  ungroup() %>%
+  left_join(oesch_traj %>% select(id, prof_v2, prof_v2A, prof_v3, prof_v3A), by = "id") %>%
+  # Oesch-8 class in each wave with occupation (waves 1, 3, 5, 7), with out-of-work statuses
+  left_join(oesch_long %>%
+              transmute(id, ola, class8 = case_when(neet & oow == "retired" ~ "Retired",
+                                                    neet & oow == "unemployed" ~ "Unemployed",
+                                                    neet ~ "Other out of work",
+                                                    TRUE ~ as.character(oesch8))),
+            by = c("id", "ola")) %>%
+  as.data.frame()
+
+dvs <- c(trust = "Index", trust_c02 = "Trust (c02)", trust_c03 = "Altruism (c03)", trust_c04 = "Fairness (c04)")
+ctrl_vars <- c("univ", "sex", "age", "migration", "partner", "weights1")
+```
+
+```{r helpers}
+# analytic sample for one dependent variable and one trajectory
+prep <- function(dv, traj) {
+  x <- d %>% filter(!is.na(.data[[traj]]), if_all(all_of(c(dv, ctrl_vars)), ~ !is.na(.x)))
+  x$partner_be <- ave(x$partner, x$id, FUN = mean)
+  x$partner_we <- x$partner - x$partner_be
+  x$traj <- droplevels(x[[traj]])
+  x
+}
+fit <- function(dv, traj, interaction = FALSE) {
+  x <- prep(dv, traj)
+  rhs <- paste(if (interaction) "traj * year_c" else "traj + year_c",
+               "+ univ + sex + age + migration + partner_we + partner_be + muestra + (1 + year_c | id)")
+  lmer(as.formula(paste(dv, "~", rhs)), data = x, weights = weights1,
+       control = lmerControl(optimizer = "bobyqa", optCtrl = list(maxfun = 1e5)))
+}
+# the 4 models: index and 3 items
+fit_four <- function(traj, interaction = FALSE) setNames(lapply(names(dvs), fit, traj = traj, interaction = interaction), names(dvs))
+check <- function(ms) sapply(ms, function(m) c(singular = isSingular(m), warnings = length(m@optinfo$conv$lme4$messages)))
+
+# frequency table: respondents in the analytic sample of the trust index, current coding and Rule A
+freq_table <- function(traj, trajA, file) {
+  one <- function(tr) { p <- prep("trust", tr); p <- p[!duplicated(p$id), ]; table(p[[tr]]) }
+  a <- one(traj); b <- one(trajA)
+  cats <- union(names(a), names(b))
+  cats <- c(setdiff(cats, c("Entry into paid work", "Exit from paid work", "Definitive entry into paid work",
+                            "Definitive exit from paid work", "Intermittent (in and out of paid work)",
+                            "Stable: retired", "Stable: unemployed", "Stable: out of work, other/mixed")),
+            "Entry into paid work", "Exit from paid work", "Definitive entry into paid work",
+            "Definitive exit from paid work", "Intermittent (in and out of paid work)",
+            "Stable: retired", "Stable: unemployed", "Stable: out of work, other/mixed")
+  n1 <- as.vector(a[cats]); n2 <- as.vector(b[cats])
+  pc <- function(n) ifelse(is.na(n), NA, round(100 * n / sum(n, na.rm = TRUE), 1))
+  out <- data.frame(Trajectory = c(cats, "Total"), N1 = c(n1, sum(n1, na.rm = TRUE)), p1 = c(pc(n1), 100),
+                    N2 = c(n2, sum(n2, na.rm = TRUE)), p2 = c(pc(n2), 100))
+  out[] <- lapply(out, function(v) ifelse(is.na(v), "", as.character(v)))
+  names(out) <- c("Trajectory", "N", "%", "N ", "% ")
+  tab <- knitr::kable(out, format = "html", align = "lrrrr",
+                      caption = "Respondents by trajectory (analytic sample of the trust index)")
+  tab <- sub("<thead>", "<thead><tr><th></th><th colspan='2' style='text-align:center'>Main</th><th colspan='2' style='text-align:center'>Rule A</th></tr>", tab, fixed = TRUE)
+  writeLines(c("<html><head><style>table{font-size:12px;border-collapse:collapse}th,td{padding:1px 5px}</style></head><body>",
+               tab, "</body></html>"), file)
+  tab
+}
+
+css_td <- "padding-left: 4px; padding-right: 4px;"
+css_th <- "font-weight: bold; text-align: center; padding-left: 4px; padding-right: 4px;"
+# table of the 4 models (index and items)
+table_four <- function(ms, coef_map, caption, note, file) {
+  a <- list(unname(ms), digits = 3, stars = c(0.001, 0.01, 0.05, 0.1), symbol = "+",
+            custom.model.names = unname(dvs),
+            custom.coef.map = coef_map, include.aic = FALSE, include.bic = FALSE, include.loglik = FALSE,
+            caption = caption, caption.above = TRUE,
+            custom.note = paste0("%stars. ", note),
+            css.td = css_td, css.th = css_th)
+  do.call(htmlreg, c(a, list(file = file)))
+  do.call(htmlreg, a)
+}
+ctrl_map <- list(univ = "University", sex = "Female", age = "Age", migration = "Migrant",
+                 partner_we = "Partner (WE)", partner_be = "Partner (BE)",
+                 `muestraRefreshment (2018)` = "Refresh. sample", year_c = "Years (0 = 2016)")
+make_map <- function(lab) c(setNames(as.list(lab), paste0("traj", names(lab))), ctrl_map,
+                            setNames(as.list(paste0(lab, " × years")), paste0("traj", names(lab), ":year_c")),
+                            list("(Intercept)" = "Constant"))
+lab_work <- c("Entry into paid work" = "Entry into work", "Exit from paid work" = "Exit from work",
+              "Definitive entry into paid work" = "Definitive entry", "Definitive exit from paid work" = "Definitive exit",
+              "Intermittent (in and out of paid work)" = "Intermittent",
+              "Stable: retired" = "Stable retired", "Stable: unemployed" = "Stable unemployed",
+              "Stable: out of work, other/mixed" = "Stable out of work, other")
+note_common <- "Weighted hybrid multilevel models, random intercept and random slope of years since 2016."
+
+# coefficient plot: trajectory coefficients, main coding vs Rule A
+coef_rows <- function(ms, spec, lab) bind_rows(lapply(names(ms), function(dv) {
+  s <- summary(ms[[dv]])$coefficients
+  s <- s[grepl("^traj", rownames(s)) & !grepl(":year_c", rownames(s)), , drop = FALSE]
+  data.frame(dv = dvs[[dv]], term = unname(lab[sub("^traj", "", rownames(s))]),
+             est = s[, "Estimate"], se = s[, "Std. Error"], spec = spec)
+}))
+coef_plot <- function(m_main, m_A, lab, ref, file) {
+  cf <- bind_rows(coef_rows(m_main, "Main", lab), coef_rows(m_A, "Rule A", lab)) %>%
+    mutate(dv = factor(dv, levels = unname(dvs)), term = factor(term, levels = rev(unname(lab))),
+           lo = est - 1.96 * se, hi = est + 1.96 * se)
+  g <- ggplot(cf, aes(est, term, colour = spec, shape = spec)) +
+    geom_vline(xintercept = 0, linetype = "dashed", colour = "grey50") +
+    geom_pointrange(aes(xmin = lo, xmax = hi), position = position_dodge(width = 0.6), size = 0.3) +
+    facet_wrap(~ dv, nrow = 1) +
+    scale_colour_manual(values = c(Main = "black", `Rule A` = "#E41A1C")) +
+    labs(x = paste0("Coefficient (ref. = ", ref, "), 95% CI"), y = NULL, colour = NULL, shape = NULL) +
+    theme_bw(base_size = 11, base_family = "serif") + theme(legend.position = "bottom")
+  ggsave(file, g, width = 11, height = 4.8, dpi = 300)
+  g
+}
+```
+
+# Oesch class and interpersonal trust
+
+Pooled OLS with the Oesch-8 class held in each wave (2016, 2018, 2021, 2023; occupation is only measured in these waves), plus three out-of-work categories, wave dummies (2018, 2021, 2023; reference 2016) and the class x wave interaction. Controls: years of schooling (centred at 12) and sex. Weighted with the cross-sectional weight of each wave (`ponderador02`); standard errors clustered by respondent. The class coefficients are the differences in 2016; the class x wave terms are the change in those differences in each later wave relative to 2016.
+
+Classes are grouped by the vertical division of the Oesch-8 scheme (lower and upper row) and ordered from lowest to highest within each row by ISEI, education and income in ELSOC: service workers, production workers, small business owners, office clerks (lower row); socio-cultural (semi-)professionals, (associate) managers, technical (semi-)professionals, large employers and self-employed professionals (upper row). Reference: *service workers*, the lowest class.
+
+```{r t1-ols, results='asis'}
+# Oesch-8 classes, lowest to highest (lower row, then upper row), then out of paid work
+lv_class <- c("Service workers", "Production workers", "Small business owners", "Clerks",
+              "Socio-cultural (semi-)professionals", "(Associate) managers", "Technical (semi-)professionals",
+              "Self-employed professionals and large employers", "Retired", "Unemployed", "Other out of work")
+d_ols <- d %>% filter(!is.na(class8), !is.na(educ_yrs), !is.na(sex), !is.na(w_cs)) %>%
+  mutate(class8 = factor(class8, levels = lv_class), wave = factor(unname(years[as.character(ola)])))
+ols <- setNames(lapply(names(dvs), function(dv)
+  lm(as.formula(paste(dv, "~ class8 * wave + educ_yrs + sex")), data = d_ols, weights = w_cs)), names(dvs))
+# standard errors clustered by respondent
+vc  <- lapply(ols, function(m) sandwich::vcovCL(m, cluster = ~ id, type = "HC1"))
+ct  <- Map(function(m, v) lmtest::coeftest(m, vcov. = v), ols, vc)
+n_id <- sapply(ols, function(m) n_distinct(d_ols$id[as.numeric(rownames(model.frame(m)))]))
+# joint Wald test of the 30 class x wave terms (clustered)
+wald_int <- sapply(names(ols), function(dv) {
+  b <- coef(ols[[dv]]); i <- grep(":wave", names(b)); i <- i[!is.na(b[i])]; V <- vc[[dv]]
+  W <- drop(t(b[i]) %*% solve(V[names(b)[i], names(b)[i]]) %*% b[i])
+  sprintf("%.1f (df = %d, p = %.3f)", W, length(i), pchisq(W, length(i), lower.tail = FALSE))
+})
+
+lab_ols <- c("Production workers", "Small business owners", "Office clerks",
+             "Socio-cultural (semi-)prof.", "(Associate) managers", "Technical (semi-)prof.",
+             "Large employers & SE prof.", "Retired", "Unemployed", "Other out of work")
+waves_int <- c("2018", "2021", "2023")
+map_ols <- c(setNames(as.list(lab_ols), paste0("class8", lv_class[-1])),
+             list(wave2018 = "2018", wave2021 = "2021", wave2023 = "2023"),
+             unlist(lapply(waves_int, function(y)
+               setNames(as.list(paste0(lab_ols, " × ", y)), paste0("class8", lv_class[-1], ":wave", y))), recursive = FALSE),
+             list(educ_yrs = "Years of schooling (0 = 12)", sex = "Female", "(Intercept)" = "Constant"))
+args_ols <- list(unname(ols), digits = 3, stars = c(0.001, 0.01, 0.05, 0.1), symbol = "+",
+                 override.se = lapply(ct, function(x) x[, 2]), override.pvalues = lapply(ct, function(x) x[, 4]),
+                 custom.model.names = unname(dvs), custom.coef.map = map_ols,
+                 # rows of the coefficient map: 1-3 lower row (ref. service workers), 4-7 upper row, 8-10 out of paid work,
+                 # 11-13 waves, 14-23 class x 2018, 24-33 class x 2021, 34-43 class x 2023
+                 groups = list("Lower row (ref. service workers)" = 1:3, "Upper row" = 4:7, "Out of paid work" = 8:10,
+                               "Wave (ref. 2016)" = 11:13,
+                               "Class × 2018" = 14:23, "Class × 2021" = 24:33, "Class × 2023" = 34:43),
+                 custom.gof.rows = list("Num. respondents" = unname(n_id),
+                                        "Wald test class × wave" = unname(wald_int)),
+                 include.adjrs = FALSE, include.rmse = FALSE,
+                 caption = "Table 1. Oesch class and interpersonal trust (pooled OLS)", caption.above = TRUE,
+                 custom.note = paste0("%stars. Pooled OLS weighted with the cross-sectional weight of each wave (ponderador02); standard errors clustered by respondent in parentheses. ",
+                                      "Waves 2016, 2018, 2021, 2023. Reference: service workers; 2016. Class coefficients are differences in 2016; ",
+                                      "class × wave terms are the change in those differences relative to 2016. ",
+                                      "Years of schooling centred at 12 (complete secondary). ",
+                                      "Classes ordered from lowest to highest within each row of the Oesch-8 scheme. ",
+                                      "Wald test: joint test of the class × wave terms (clustered)."),
+                 css.td = css_td, css.th = css_th)
+do.call(htmlreg, c(args_ols, list(file = here::here("other analysis/output/tables/table_trust_oesch_class_ols.html"))))
+do.call(htmlreg, args_ols)
+```
+
+## Predicted means by class
+
+Predicted trust from the models in Table 1, with years of schooling, sex and the wave dummies at their (weighted) sample means (so each class is averaged over the four waves). 95% confidence intervals from standard errors clustered by respondent.
+
+```{r t1-predmeans}
+lab_class <- c("Service workers", "Production workers", "Small business owners", "Office clerks",
+               "Socio-cultural (semi-)prof.", "(Associate) managers", "Technical (semi-)prof.",
+               "Large employers & SE prof.", "Retired", "Unemployed", "Other out of work")
+row_class <- c(rep("Lower row", 4), rep("Upper row", 4), rep("Out of paid work", 3))
+pm <- bind_rows(lapply(names(dvs), function(dv) {
+  m <- ols[[dv]]; V <- vc[[dv]]; b <- coef(m)
+  X <- model.matrix(m); w <- weights(m)
+  mu <- colSums(X * w) / sum(w)                     # weighted means of the covariates (estimation sample)
+  bind_rows(lapply(seq_along(lv_class), function(i) {
+    x <- mu; x[grepl("^class8", names(x))] <- 0     # class dummies and class x wave terms
+    k <- paste0("class8", lv_class[i])
+    if (k %in% names(x)) {
+      x[k] <- 1
+      for (y in waves_int) if (paste0(k, ":wave", y) %in% names(x)) x[paste0(k, ":wave", y)] <- mu[[paste0("wave", y)]]
+    }
+    ok <- !is.na(b)
+    data.frame(dv = dvs[[dv]], class = lab_class[i], row = row_class[i],
+               mean = sum(x[ok] * b[ok]), se = sqrt(drop(t(x[ok]) %*% V[names(b)[ok], names(b)[ok]] %*% x[ok])))
+  }))
+})) %>% mutate(lo = mean - 1.96 * se, hi = mean + 1.96 * se)
+
+pm_tab <- pm %>% mutate(cell = sprintf("%.3f [%.3f, %.3f]", mean, lo, hi)) %>%
+  select(Row = row, Class = class, dv, cell) %>% pivot_wider(names_from = dv, values_from = cell)
+tab_pm <- knitr::kable(pm_tab, format = "html", align = "llrrrr",
+                       caption = "Predicted means of interpersonal trust by Oesch class (95% CI)")
+writeLines(c("<html><head><style>table{font-size:12px;border-collapse:collapse}th,td{padding:1px 5px}</style></head><body>",
+             tab_pm, "</body></html>"), here::here("other analysis/output/tables/table_trust_oesch_class_predmeans.html"))
+tab_pm
+```
+
+```{r t1-predmeans-plot, fig.width = 11, fig.height = 4.5}
+pm_plot <- pm %>% mutate(class = factor(class, levels = rev(lab_class)),
+                         row = factor(row, levels = c("Lower row", "Upper row", "Out of paid work")),
+                         dv = factor(dv, levels = unname(dvs)))
+g_pm <- ggplot(pm_plot, aes(mean, class, colour = row)) +
+  geom_pointrange(aes(xmin = lo, xmax = hi), size = 0.3) +
+  facet_wrap(~ dv, nrow = 1) +
+  scale_colour_manual(values = c("Lower row" = "#E41A1C", "Upper row" = "#377EB8", "Out of paid work" = "grey40")) +
+  labs(x = "Predicted mean (0-1), 95% CI", y = NULL, colour = NULL,
+       caption = "Pooled OLS (Table 1). Years of schooling, sex and waves at sample means. SE clustered by respondent.") +
+  theme_bw(base_size = 11, base_family = "serif") + theme(legend.position = "bottom")
+ggsave(here::here("other analysis/output/images/figure_trust_oesch_class_predmeans.png"), g_pm, width = 11, height = 4.5, dpi = 300)
+g_pm
+```
+
+# Part I. Two vertical positions: rows of the 8-class scheme
+
+The 8-class Oesch scheme has two rows. **Upper row**: self-employed professionals and large employers, technical (semi-)professionals, (associate) managers, socio-cultural (semi-)professionals. **Lower row**: small business owners, production workers, clerks, service workers. *Upward*: from the lower to the upper row; *downward*: from the upper to the lower row. Reference: *stable lower row*.
+
+```{r p1-setup}
+lab1 <- c("Stable: upper row" = "Stable upper", "Upward (lower to upper row)" = "Upward",
+          "Downward (upper to lower row)" = "Downward", lab_work)
+map1 <- make_map(lab1)
+note1 <- paste(note_common, "Reference: stable lower row.")
+```
+
+## Respondents by trajectory
+
+```{r p1-freq, results='asis'}
+freq_table("prof_v2", "prof_v2A", here::here("other analysis/output/tables/table_trust_oesch_freq_rows.html"))
+```
+
+## Main effects
+
+```{r p1-main, results='asis'}
+m1 <- fit_four("prof_v2")
+table_four(m1, map1, "Table 2. Vertical mobility (rows) and interpersonal trust", note1,
+           here::here("other analysis/output/tables/table_trust_oesch_rows.html"))
+```
+
+## Interactions with time
+
+```{r p1-int, results='asis'}
+m1x <- fit_four("prof_v2", interaction = TRUE)
+table_four(m1x, map1, "Table 3. Vertical mobility (rows) x time and interpersonal trust", note1,
+           here::here("other analysis/output/tables/table_trust_oesch_rows_x_time.html"))
+```
+
+## Robustness: Rule A
+
+```{r p1-ruleA, results='asis'}
+m1A <- fit_four("prof_v2A")
+table_four(m1A, map1, "Table 4. Vertical mobility (rows) and interpersonal trust, entries and exits split with the 7 waves (Rule A)",
+           paste(note1, "Definitive entry: one entry into paid work, no exit afterwards; definitive exit: one exit, no return; intermittent: several moves in and out of paid work (main activity in the 7 waves)."),
+           here::here("other analysis/output/tables/table_trust_oesch_rows_ruleA.html"))
+```
+
+```{r p1-coefplot, fig.width = 11, fig.height = 4.8}
+coef_plot(m1, m1A, lab1, "stable lower row", here::here("other analysis/output/images/figure_trust_oesch_coef_rows.png"))
+```
+
+```{r p1-check}
+check(c(m1, m1x, m1A))
+```
+
+# Part II. Three vertical positions: levels
+
+Three levels built from the 16-class Oesch scheme:
+
+| Level | Oesch classes |
+|---|---|
+| **High** | large employers, self-employed professionals, technical experts, higher-grade managers and administrators, socio-cultural professionals |
+| **Middle** | semi-professionals and clerks: technicians, lower-grade managers and administrators, socio-cultural semi-professionals, skilled clerks, unskilled clerks |
+| **Low** | small business owners (with and without employees), skilled and low-skilled manual, skilled and low-skilled service |
+
+*Upward*: to a higher level (low to middle, low to high, middle to high); *downward*: to a lower level. Reference: *stable low level*.
+
+```{r p2-setup}
+lab2 <- c("Stable: middle level" = "Stable middle", "Stable: high level" = "Stable high",
+          "Upward (to a higher level)" = "Upward", "Downward (to a lower level)" = "Downward", lab_work)
+map2 <- make_map(lab2)
+note2 <- paste(note_common, "Reference: stable low level.")
+```
+
+## Respondents by trajectory
+
+```{r p2-freq, results='asis'}
+freq_table("prof_v3", "prof_v3A", here::here("other analysis/output/tables/table_trust_oesch_freq_levels.html"))
+```
+
+## Main effects
+
+```{r p2-main, results='asis'}
+m2 <- fit_four("prof_v3")
+table_four(m2, map2, "Table 5. Vertical mobility (levels) and interpersonal trust", note2,
+           here::here("other analysis/output/tables/table_trust_oesch_levels.html"))
+```
+
+## Interactions with time
+
+```{r p2-int, results='asis'}
+m2x <- fit_four("prof_v3", interaction = TRUE)
+table_four(m2x, map2, "Table 6. Vertical mobility (levels) x time and interpersonal trust", note2,
+           here::here("other analysis/output/tables/table_trust_oesch_levels_x_time.html"))
+```
+
+## Robustness: Rule A
+
+```{r p2-ruleA, results='asis'}
+m2A <- fit_four("prof_v3A")
+table_four(m2A, map2, "Table 7. Vertical mobility (levels) and interpersonal trust, entries and exits split with the 7 waves (Rule A)",
+           paste(note2, "Definitive entry: one entry into paid work, no exit afterwards; definitive exit: one exit, no return; intermittent: several moves in and out of paid work (main activity in the 7 waves)."),
+           here::here("other analysis/output/tables/table_trust_oesch_levels_ruleA.html"))
+```
+
+```{r p2-coefplot, fig.width = 11, fig.height = 4.8}
+coef_plot(m2, m2A, lab2, "stable low level", here::here("other analysis/output/images/figure_trust_oesch_coef_levels.png"))
+```
+
+```{r p2-check}
+check(c(m2, m2x, m2A))
+```

@@ -1,0 +1,440 @@
+---
+title: "Market justice items: four model specifications (robustness check, Study 2)"
+author: "Julio César Iturra-Sanhueza"
+date: today
+format:
+  html:
+    toc: true
+    code-fold: false
+    df-print: kable
+execute:
+  warning: false
+  message: false
+editor_options:
+  chunk_output_type: console
+---
+
+## Purpose
+
+A reviewer asked to replicate the main results for each market justice item (education, health, pensions) separately. This document estimates, for each item, the **main effect of network diversity** and the **diversity × mobility trajectory interaction** under four specifications of the dependent variable:
+
+| Specification | Outcome | Estimator | Scale of the coefficients |
+|---|---|---|---|
+| Linear | Item standardized (z-score) | `lme4::lmer` | SD of the item |
+| LPM | Support (agree or strongly agree = 1) | `lme4::lmer` | Probability of support |
+| Binary logit | Support (agree or strongly agree = 1) | `lme4::glmer`, binomial | Log-odds of support |
+| Ordinal logit | Item on its 1-5 scale | `ordinal::clmm2`, logistic | Log-odds of a higher category |
+
+All models use the **hybrid random intercept** specification of Table S6: within-person (person-mean centred, WE) and between-person (person mean, BE) diversity, the mobility trajectory, sex, age, parental education, migration status, partner (and its person mean), wave, and a random intercept per individual. All are weighted (`weights1`). Same analytic sample as the paper (6,574 observations, 2,872 individuals).
+
+Outputs (16:9 figures for slides, HTML tables):
+
+- `other analysis/output/images/figureS_items_main_slide.png`: main effect of diversity (WE and BE), four specifications.
+- `other analysis/output/images/figureS_items_slopes_<item>_slide.png`: within-person slope of diversity by mobility trajectory, one figure per item.
+- `other analysis/output/tables/table_items_specs_main.html`, `table_items_specs_slopes.html`, `table_items_specs_prob.html`.
+
+**Estimation time.** The ordinal logits take 30-50 minutes each and the binary logits about 17 minutes each. Every fitted model is saved in `other analysis/output/models/items/` and read from there on later runs; delete a file to re-estimate that model.
+
+## Setup
+
+```{r setup}
+options(scipen = 999)
+if (!require("pacman")) install.packages("pacman")
+pacman::p_load(dplyr, tidyr, lme4, ordinal, ggplot2, kableExtra, MASS, scales)
+select <- dplyr::select   # MASS masks select()
+```
+
+## Data and analytic sample
+
+Same steps as the `prep-analysis-data` chunk of `00-main_analysis.Rmd`: exclusion of armed forces, listwise deletion on the analysis variables (which already requires valid answers on the three items).
+
+```{r data}
+load(here::here("input/data/proc/analytic_panel_na.RData"))   # df1 (waves 1, 3, 5, 7)
+df1 <- as.data.frame(df1)
+
+militares <- df1 %>% filter(isco08_1lvl == "0000") %>% pull(id) %>% unique()
+
+vars_paper <- c("id", "time",
+  "market", "just_educ", "just_salud", "just_pension",
+  "n_total", "isei_avg", "entropy_contacts", "know_total", "crossclass", "strong_tie",
+  "sex", "age", "parenteducw1", "migrationw1", "isco_father", "partner",
+  "isei_c", "isco03_neet",
+  "mobility_cat_adj_isco3", "mobility_cat_unadj", "mobility_cat_adj_isco3b",
+  "mobility_cat_adj_isco3c", "mobility_cat_adj_isco3d", "mobility_cat_adj_egp3", "moves",
+  "ponderador02", "weights1", "atricion")
+
+d <- df1 %>%
+  filter(!id %in% militares) %>%
+  mutate(time = ola) %>%
+  select(all_of(vars_paper)) %>%
+  na.omit() %>%
+  as.data.frame()
+
+stopifnot(nrow(d) == 6574, n_distinct(d$id) == 2872)
+```
+
+## Analysis variables
+
+```{r prep}
+pca <- psych::pca(r = d %>% select(entropy_contacts, know_total, crossclass),
+                  nfactors = 1, rotate = "oblimin", scores = TRUE, missing = TRUE,
+                  cor = "cor", weight = d$ponderador02)
+d$diversityclass <- as.numeric(pca$scores)
+
+d$mobility_profile <- car::recode(as.character(d$mobility_cat_adj_isco3),
+  "c('Downward (Any to NEET)','Downward (H to L)','Downward (H to M)','Downward (M to L)')='Downward';
+   c('Upward (L to H)','Upward (L to M)','Upward (M to H)','Upward (NEET to Any)')='Upward'")
+d$mobility_profile  <- relevel(factor(d$mobility_profile), ref = "Stable: low")
+d$parenteducw1      <- factor(d$parenteducw1, ordered = FALSE)
+d$migrationw1       <- factor(d$migrationw1, ordered = FALSE)
+d$time              <- factor(d$time)
+d$diversityclass_gm <- ave(d$diversityclass, d$id, FUN = mean)
+d$diversityclass_gc <- d$diversityclass - d$diversityclass_gm
+d$partner_gm        <- ave(d$partner, d$id, FUN = mean)
+d$id_f              <- factor(d$id)                       # grouping factor for clmm2
+```
+
+## Outcomes
+
+```{r outcomes}
+items     <- c(educ = "Education", salud = "Health", pens = "Pensions")
+item_vars <- c(educ = "just_educ", salud = "just_salud", pens = "just_pension")
+for (it in names(items)) {
+  x <- d[[item_vars[[it]]]]
+  d[[paste0(it, "_z")]]   <- as.numeric(scale(x))                     # linear
+  d[[paste0(it, "_bin")]] <- as.numeric(x >= 4)                        # LPM and binary logit
+  d[[paste0(it, "_ord")]] <- factor(x, levels = 1:5, ordered = TRUE)   # ordinal logit
+}
+
+# Distribution of each item (unweighted) and weighted share of support
+sapply(item_vars, function(v) round(prop.table(table(factor(d[[v]], levels = 1:5))), 3))
+sapply(names(items), function(it) round(weighted.mean(d[[paste0(it, "_bin")]], d$weights1), 3))
+```
+
+## Model specification
+
+- **Main effect:** `diversityclass_gc + mobility_profile + controls`.
+- **Interaction:** `diversityclass_gc * mobility_profile + controls`.
+- **Controls:** `diversityclass_gm + sex + age + parenteducw1 + migrationw1 + partner + partner_gm + time`, plus a random intercept per individual.
+
+The ordinal logits are fitted with `clmm2` (default optimizer `ucminf`, Laplace approximation). They take 30-50 minutes each; `ordinal::clmm` was too slow with weights and 2,872 random intercepts. The Education interaction model needs a separate convergence check (see below).
+
+The binary logits use lme4's default optimizer (`nloptwrap`). An earlier run with `bobyqa` stopped short of the optimum without any convergence warning; `nloptwrap` reached a higher log-likelihood in every model compared:
+
+| Model | Log-likelihood, `bobyqa` | Log-likelihood, `nloptwrap` | WE, `bobyqa` | WE, `nloptwrap` |
+|---|---|---|---|---|
+| Education, main effect | −1245.86 | −1241.63 | −0.646 | −0.719 |
+| Health, main effect | −1258.52 | −1253.64 | −0.342 | −0.408 |
+| Pensions, main effect | −2428.82 | −2423.80 | −0.161 | −0.182 |
+| Health, interaction | −1246.25 | −1239.25 | 0.602 | 1.253 |
+
+(In the interaction model, WE is the slope in the reference category, Stable: low.) With `bobyqa`, the Pensions interaction model was still improving after more than 40 minutes.
+
+The weights enter as likelihood weights in `glmer` and `clmm2` (they are not integers, so `glmer` warns about "non-integer #successes"; the estimates are the weighted maximum likelihood estimates).
+
+```{r model-setup}
+specs <- c(lin    = "Linear (z-score)",
+           lpm    = "LPM (Pr agree)",
+           logit  = "Binary logit (log-odds)",
+           ologit = "Ordinal logit (log-odds)")
+types <- c(main = "Main effect", int = "Diversity × Mobility")
+
+ctrl <- "diversityclass_gm + sex + age + parenteducw1 + migrationw1 + partner + partner_gm + time"
+rhs  <- c(main = "diversityclass_gc + mobility_profile", int = "diversityclass_gc * mobility_profile")
+
+fit_model <- function(spec, item, type) {
+  if (spec == "ologit") {
+    f <- as.formula(paste0(item, "_ord ~ ", rhs[[type]], " + ", ctrl))
+    # clmm2 re-evaluates its call, so the formula is inlined into the call rather than passed as a variable
+    return(eval(bquote(clmm2(location = .(f), random = id_f, data = d, weights = weights1,
+                             link = "logistic", Hess = TRUE))))
+  }
+  y <- paste0(item, switch(spec, lin = "_z", lpm = "_bin", logit = "_bin"))
+  f <- as.formula(paste0(y, " ~ ", rhs[[type]], " + ", ctrl, " + (1|id)"))
+  if (spec == "logit")
+    return(suppressWarnings(glmer(f, data = d, weights = weights1, family = binomial,
+                                  control = glmerControl(optimizer = "nloptwrap", optCtrl = list(maxeval = 1e5)))))
+  lmer(f, data = d, weights = weights1)
+}
+
+# Fitted models are cached in output/models/items/<spec>_<item>_<type>.rds
+model_dir <- here::here("other analysis/output/models/items")
+dir.create(model_dir, recursive = TRUE, showWarnings = FALSE)
+fit_cached <- function(spec, item, type) {
+  f <- file.path(model_dir, paste0(spec, "_", item, "_", type, ".rds"))
+  if (file.exists(f)) return(readRDS(f))
+  m <- fit_model(spec, item, type)
+  saveRDS(m, f)
+  m
+}
+```
+
+## Estimation
+
+```{r models}
+grid <- expand.grid(spec = names(specs), item = names(items), type = names(types), stringsAsFactors = FALSE)
+models <- lapply(seq_len(nrow(grid)), function(i) fit_cached(grid$spec[i], grid$item[i], grid$type[i]))
+names(models) <- paste(grid$spec, grid$item, grid$type, sep = "_")
+
+# Same analytic sample in every model
+stopifnot(all(sapply(models, function(m) if (inherits(m, "clmm2")) length(m$fitted.values) else nobs(m)) == nrow(d)))
+```
+
+### Convergence
+
+```{r convergence}
+conv <- do.call(rbind, lapply(names(models), function(nm) {
+  m <- models[[nm]]
+  if (inherits(m, "clmm2")) {
+    data.frame(model = nm, max_abs_gradient = max(abs(m$gradient)),
+               nan_se = any(is.nan(suppressWarnings(sqrt(diag(vcov(m)))))), message = "")
+  } else {
+    msg <- m@optinfo$conv$lme4$messages
+    data.frame(model = nm, max_abs_gradient = NA, nan_se = any(is.nan(sqrt(diag(as.matrix(vcov(m)))))),
+               message = if (is.null(msg)) "" else paste(msg, collapse = "; "))
+  }
+}))
+conv %>% filter(grepl("logit", model))
+```
+
+The gradient stored in the fitted `clmm2` objects (above) is small for every ordinal model. Still, `clmm2` warns "may not have converged" for all six, because the `ucminf` optimizer ends with a gradient above its tolerance on its internal scale: 0.002-0.008 for five models, but about 130 for the **Education interaction model**. In the Education main-effect model the standard error of age cannot be computed (NaN); the standard errors of the diversity terms are finite in all models.
+
+### Check: Education ordinal interaction model
+
+To check whether the warning for this model affects the estimates, the same model is re-estimated with a different optimizer (`nlminb`). The starting values are taken from the Education main-effect model, with the five interaction terms set to zero. If both fits reach the same log-likelihood and the same diversity coefficients, the default fit is at the optimum.
+
+```{r ologit-check}
+f_check <- file.path(model_dir, "ologit_educ_int_nlminb.rds")
+if (file.exists(f_check)) {
+  m_check <- readRDS(f_check)
+} else {
+  m0 <- models[["ologit_educ_main"]]
+  start_vals <- c(m0$Theta, m0$beta, rep(0, 5), log(m0$stDev))   # 5 interaction terms start at 0
+  m_check <- clmm2(location = educ_ord ~ diversityclass_gc * mobility_profile + diversityclass_gm + sex + age +
+                     parenteducw1 + migrationw1 + partner + partner_gm + time,
+                   random = id_f, data = d, weights = weights1, link = "logistic", Hess = TRUE,
+                   start = start_vals, control = clmm2.control(method = "nlminb", maxIter = 500))
+  saveRDS(m_check, f_check)
+}
+m_default <- models[["ologit_educ_int"]]
+
+data.frame(fit = c("ucminf (default)", "nlminb (check)"),
+           logLik = c(m_default$logLik, m_check$logLik),
+           max_abs_gradient = c(max(abs(m_default$gradient)), max(abs(m_check$gradient))))
+
+# Diversity coefficients in both fits
+div_terms <- grep("diversityclass", names(m_default$beta), value = TRUE)
+round(cbind(ucminf = m_default$beta[div_terms], nlminb = m_check$beta[div_terms],
+            difference = m_check$beta[div_terms] - m_default$beta[div_terms]), 3)
+```
+
+Both fits reach the same log-likelihood (difference below 0.05) and the diversity coefficients differ by less than 0.02. The tables and figures use the default fit, which has finite standard errors for every diversity term (the `nlminb` fit does not: its Hessian gives NaN variances for some terms).
+
+## Extracting the effects of diversity
+
+- **Main effect:** coefficients of `diversityclass_gc` (WE) and `diversityclass_gm` (BE) in the main-effect model.
+- **Slope by trajectory:** within-person slope of diversity in each trajectory, from the interaction model: the main term plus the corresponding interaction (Stable: low is the reference). Delta-method standard errors. In the linear and LPM models this slope is the average marginal effect (AME) in that trajectory; in the logit models it is on the log-odds scale.
+- **Binary logit on the probability scale:** AME of diversity on Pr(support), averaged over the observations (weighted), conditional on each person's predicted random intercept. Standard errors from 2,000 draws of the fixed effects. Comparable with the LPM.
+
+```{r extract}
+profiles <- c("Stable: high", "Upward", "Downward", "Stable: middle", "Stable: low", "Stable: NEET")
+
+get_bV <- function(m) {
+  if (inherits(m, "clmm2")) list(b = coef(m), V = vcov(m))
+  else list(b = fixef(m), V = as.matrix(vcov(m)))
+}
+lin_comb <- function(m, w) {
+  bv <- get_bV(m)
+  L <- setNames(rep(0, length(bv$b)), names(bv$b)); L[names(w)] <- w
+  est <- sum(L * bv$b); se <- sqrt(drop(t(L) %*% bv$V %*% L))
+  data.frame(b = est, se = se, p = 2 * pnorm(-abs(est / se)))
+}
+slope_w <- function(k) {
+  w <- c(diversityclass_gc = 1)
+  if (k != "Stable: low") w[paste0("diversityclass_gc:mobility_profile", k)] <- 1
+  w
+}
+
+# Main effects (WE and BE)
+main_eff <- do.call(rbind, lapply(names(specs), function(s) do.call(rbind, lapply(names(items), function(it) {
+  m <- models[[paste(s, it, "main", sep = "_")]]
+  rbind(cbind(spec = s, item = it, term = "Within (WE)",  lin_comb(m, c(diversityclass_gc = 1))),
+        cbind(spec = s, item = it, term = "Between (BE)", lin_comb(m, c(diversityclass_gm = 1))))
+}))))
+
+# Slopes by trajectory (WE)
+slopes <- do.call(rbind, lapply(names(specs), function(s) do.call(rbind, lapply(names(items), function(it) {
+  m <- models[[paste(s, it, "int", sep = "_")]]
+  do.call(rbind, lapply(profiles, function(k) cbind(spec = s, item = it, trajectory = k, lin_comb(m, slope_w(k)))))
+}))))
+
+# Binary logit: AME on Pr(support), overall (main-effect model) and by trajectory (interaction model)
+ame_logit <- function(m, k = NULL, ndraw = 2000) {
+  X <- getME(m, "X"); re <- drop(getME(m, "Z") %*% getME(m, "b"))
+  idx <- if (is.null(k)) rep(TRUE, nrow(d)) else d$mobility_profile == k
+  w_lc <- if (is.null(k)) c(diversityclass_gc = 1) else slope_w(k)
+  f <- function(beta) {
+    pr <- plogis(drop(X[idx, ] %*% beta) + re[idx])
+    weighted.mean(sum(beta[names(w_lc)] * w_lc) * pr * (1 - pr), d$weights1[idx])
+  }
+  set.seed(1)
+  draws <- MASS::mvrnorm(ndraw, fixef(m), as.matrix(vcov(m)))
+  est <- f(fixef(m)); se <- sd(apply(draws, 1, f))
+  data.frame(b = est, se = se, p = 2 * pnorm(-abs(est / se)))
+}
+prob <- rbind(
+  do.call(rbind, lapply(names(items), function(it) rbind(
+    cbind(spec = "lpm",   item = it, trajectory = "All (main effect)", lin_comb(models[[paste0("lpm_", it, "_main")]], c(diversityclass_gc = 1))),
+    cbind(spec = "logit", item = it, trajectory = "All (main effect)", ame_logit(models[[paste0("logit_", it, "_main")]]))))),
+  do.call(rbind, lapply(names(items), function(it) do.call(rbind, lapply(profiles, function(k) rbind(
+    cbind(spec = "lpm",   item = it, trajectory = k, lin_comb(models[[paste0("lpm_", it, "_int")]], slope_w(k))),
+    cbind(spec = "logit", item = it, trajectory = k, ame_logit(models[[paste0("logit_", it, "_int")]], k))))))))
+
+# Labels and significance codes
+stars_of <- function(p) as.character(cut(p, c(-Inf, .001, .01, .05, .1, Inf), c("***", "**", "*", "+", "")))
+label_df <- function(x) {
+  x$spec_lab  <- factor(specs[x$spec], levels = specs)
+  x$item_lab  <- factor(items[x$item], levels = items)
+  x$stars     <- stars_of(x$p)
+  x$cell      <- sprintf("%.3f%s (%.3f)", x$b, x$stars, x$se)
+  x
+}
+main_eff <- label_df(main_eff)
+slopes   <- label_df(slopes)
+prob     <- label_df(prob)
+```
+
+## Tables
+
+```{r tables}
+note_common <- paste(
+  "Coefficient (standard error). + p < .10; * p < .05; ** p < .01; *** p < .001.",
+  "Weighted hybrid random intercept models; controls: network diversity (BE), mobility trajectory, sex, age,",
+  "parental education, migration status, partner (and its person mean), and wave.",
+  "N = 6,574 observations, 2,872 individuals (ELSOC 2016, 2018, 2023).")
+
+# Table A: main effect of diversity (rows: specification x WE/BE; columns: items)
+tab_main <- main_eff %>%
+  arrange(spec_lab, desc(term)) %>%
+  select(spec_lab, term, item_lab, cell) %>%
+  pivot_wider(names_from = item_lab, values_from = cell)
+tab_main
+
+tab_main %>%
+  select(-spec_lab) %>%
+  knitr::kable(format = "html", col.names = c("", levels(main_eff$item_lab)), align = "lccc",
+               caption = "Table SX. Main effect of network diversity on each market justice item, four specifications") %>%
+  kableExtra::kable_classic(html_font = "serif", full_width = FALSE) %>%
+  kableExtra::pack_rows(index = table(tab_main$spec_lab)[levels(main_eff$spec_lab)]) %>%
+  kableExtra::footnote(general = paste(note_common,
+    "Linear: item standardized (z-score). LPM: Pr(agree or strongly agree). Binary logit: log-odds of agreeing.",
+    "Ordinal logit: log-odds of a higher category on the 1-5 scale."),
+    general_title = "Note:", footnote_as_chunk = TRUE) %>%
+  kableExtra::save_kable(file = here::here("other analysis/output/tables/table_items_specs_main.html"))
+
+# Table B: within-person slope of diversity by mobility trajectory (columns: item x specification)
+tab_slopes <- slopes %>%
+  mutate(trajectory = factor(trajectory, levels = profiles)) %>%
+  arrange(item_lab, spec_lab) %>%
+  select(trajectory, item_lab, spec_lab, cell) %>%
+  pivot_wider(names_from = c(item_lab, spec_lab), values_from = cell, names_sep = " | ") %>%
+  arrange(trajectory)
+tab_slopes
+
+short_spec <- c("Linear", "LPM", "Logit", "Ordinal")
+tab_slopes %>%
+  knitr::kable(format = "html", col.names = c("Mobility trajectory", rep(short_spec, 3)), align = "lcccccccccccc",
+               caption = "Table SX. Within-person slope of network diversity by mobility trajectory, by item and specification") %>%
+  kableExtra::kable_classic(html_font = "serif", full_width = FALSE) %>%
+  kableExtra::add_header_above(c(" " = 1, "Education" = 4, "Health" = 4, "Pensions" = 4)) %>%
+  kableExtra::footnote(general = paste(note_common,
+    "Slope = main term plus the interaction with each trajectory (reference: Stable: low); delta-method standard errors.",
+    "Linear and LPM: AME of diversity in each trajectory. Logit and ordinal logit: log-odds."),
+    general_title = "Note:", footnote_as_chunk = TRUE) %>%
+  kableExtra::save_kable(file = here::here("other analysis/output/tables/table_items_specs_slopes.html"))
+
+# Table C: probability scale, LPM vs. AME of the binary logit
+tab_prob <- prob %>%
+  mutate(trajectory = factor(trajectory, levels = c("All (main effect)", profiles))) %>%
+  arrange(item_lab, spec_lab) %>%
+  select(trajectory, item_lab, spec_lab, cell) %>%
+  pivot_wider(names_from = c(item_lab, spec_lab), values_from = cell, names_sep = " | ") %>%
+  arrange(trajectory)
+tab_prob
+
+tab_prob %>%
+  knitr::kable(format = "html", col.names = c("Mobility trajectory", rep(c("LPM", "Logit AME"), 3)), align = "lcccccc",
+               caption = "Table SX. Effect of network diversity on the probability of support: LPM and binary logit (AME)") %>%
+  kableExtra::kable_classic(html_font = "serif", full_width = FALSE) %>%
+  kableExtra::add_header_above(c(" " = 1, "Education" = 2, "Health" = 2, "Pensions" = 2)) %>%
+  kableExtra::pack_rows("Main-effect models", 1, 1) %>%
+  kableExtra::pack_rows("Diversity × Mobility models", 2, 7) %>%
+  kableExtra::footnote(general = paste(note_common,
+    "Support = agree or strongly agree. Logit AME: derivative of Pr(support) with respect to diversity, averaged over",
+    "the observations (weighted), conditional on the predicted random intercepts; standard errors from 2,000 draws of the fixed effects."),
+    general_title = "Note:", footnote_as_chunk = TRUE) %>%
+  kableExtra::save_kable(file = here::here("other analysis/output/tables/table_items_specs_prob.html"))
+```
+
+## Figures (16:9, for slides)
+
+Both figures share one design: within-person effects in blue, between-person effects in grey; thick bars are 90% confidence intervals and thin bars 95%; filled points are p < .10, with the significance code above each point. Each panel has its own x scale, because the four specifications are on different scales.
+
+```{r fig-setup}
+slide_w <- 13.33; slide_h <- 7.5   # inches, 16:9
+k_size  <- 1.5;   base_size <- 20
+
+caption_n <- paste0("N = ", format(nrow(d), big.mark = ","), " observations, ",
+                    format(n_distinct(d$id), big.mark = ","), " individuals (ELSOC 2016, 2018, 2023).\n",
+                    "Weighted hybrid random-intercept models; controls as in Table S6. Scales differ across panels.\n",
+                    "+ p < .10, * p < .05, ** p < .01, *** p < .001")
+
+coef_plot <- function(df, yvar, colour_var, colours, xlab) {
+  df$sig <- df$p < .1
+  pd <- position_dodge(width = 0.5, reverse = TRUE)
+  ggplot(df, aes(x = b, y = .data[[yvar]], colour = .data[[colour_var]], group = .data[[colour_var]])) +
+    geom_vline(xintercept = 0, linetype = "dashed", colour = "grey50", linewidth = 0.5 * k_size) +
+    geom_errorbar(aes(xmin = b - 1.96 * se, xmax = b + 1.96 * se), width = 0.2, linewidth = 0.5 * k_size,
+                  orientation = "y", position = pd) +
+    geom_linerange(aes(xmin = b - 1.645 * se, xmax = b + 1.645 * se), linewidth = 1.8 * k_size,
+                   orientation = "y", position = pd) +
+    geom_point(aes(shape = sig), size = 3 * k_size, fill = "white", stroke = k_size, position = pd) +
+    geom_text(aes(label = stars), position = pd, vjust = -0.45, size = 4.6 * k_size, fontface = "bold", show.legend = FALSE) +
+    scale_shape_manual(values = c(`TRUE` = 16, `FALSE` = 21), labels = c(`TRUE` = "p < .10", `FALSE` = "p ≥ .10"), name = NULL) +
+    scale_colour_manual(values = colours, name = NULL) +
+    scale_y_discrete(expand = expansion(add = c(0.6, 0.75))) +
+    scale_x_continuous(breaks = scales::breaks_pretty(n = 3)) +
+    facet_wrap(~ spec_lab, scales = "free_x", nrow = 1) +
+    labs(x = xlab, y = NULL, caption = caption_n) +
+    theme_bw(base_size = base_size) +
+    theme(legend.position = "top", strip.text = element_text(face = "bold"),
+          plot.caption = element_text(size = rel(0.7), colour = "grey30"), panel.grid.minor = element_blank(),
+          panel.spacing.x = unit(2, "lines"))
+}
+```
+
+### Main effect of network diversity
+
+```{r fig-main, fig.width=13.33, fig.height=7.5}
+main_eff$item_lab <- factor(main_eff$item_lab, levels = rev(items))
+main_eff$term     <- factor(main_eff$term, levels = c("Within (WE)", "Between (BE)"))
+p_main <- coef_plot(main_eff, "item_lab", "term", c("Within (WE)" = "#1b6ca8", "Between (BE)" = "grey65"),
+                    "Coefficient of network diversity (thick: 90% CI; thin: 95% CI)")
+p_main
+ggsave(here::here("other analysis/output/images/figureS_items_main_slide.png"), p_main, width = slide_w, height = slide_h, dpi = 200)
+```
+
+### Slope of network diversity by mobility trajectory
+
+```{r fig-slopes, fig.width=13.33, fig.height=7.5}
+slopes$trajectory <- factor(slopes$trajectory, levels = rev(profiles))
+slopes$term <- "Within (WE)"
+for (it in names(items)) {
+  p_it <- coef_plot(filter(slopes, item == it), "trajectory", "term", c("Within (WE)" = "#1b6ca8"),
+                    paste0(items[[it]], ": within-person slope of network diversity (thick: 90% CI; thin: 95% CI)")) +
+    guides(colour = "none")
+  print(p_it)
+  ggsave(here::here(paste0("other analysis/output/images/figureS_items_slopes_", it, "_slide.png")), p_it,
+         width = slide_w, height = slide_h, dpi = 200)
+}
+```

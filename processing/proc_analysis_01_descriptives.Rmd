@@ -1,0 +1,431 @@
+---
+title: "Analysis 01 - Descriptives (Figure 1, Tables A1-A3, Figure S1)"
+date: "`r format(Sys.time(), '%A %d %B %Y %X')`"
+output: 
+  html_document: 
+    toc: yes
+    code_folding: hide
+    toc_float: 
+      collapsed: true
+      smooth_scroll: false
+      number_sections: true
+editor_options: 
+  chunk_output_type: console
+---
+
+<!-- Reads analytic_panel_*.RData (via util_analysis-sample.R); writes output/images/figure_1.png, table_a01-a03.html, figure_s01.png -->
+
+
+```{r setup-sample}
+# Paper analytic sample and network-diversity index (shared by main-text scripts)
+source(here::here("processing/util_analysis-sample.R"), local = knitr::knit_global())
+```
+
+## 1. DESCRIPTIVES
+
+### Market justice and network diversity over time
+```{r market-justice}
+# paneldata137 is the dataframe
+# ponderador02 is the cross-sectional weight
+# market is the dependent variable
+# time is the independent variable
+
+set1 <-  RColorBrewer::brewer.pal(n = 8, name = "Set1")
+options(ggplot2.discrete.fill = set1)
+options(ggplot2.discrete.colour = set1)
+ggplot2::theme_set(ggplot2::theme_bw())
+ggplot2::theme_update(text=ggplot2::element_text(size=15,  family="serif"))
+# install.packages("estimatr")
+
+library(estimatr)
+
+
+
+trend_market <- lm(market ~ factor(time),data=paneldata137,weights = ponderador02)
+predicted_factor_time<- predictions(trend_market,by = "time") %>% as.data.frame()
+
+paneldata137$tiempo<- as.numeric(paneldata137$time)
+trend_market_linear <- lm(market ~ tiempo,data=paneldata137,weights = ponderador02)
+predicted_linear_time<- 
+predictions(trend_market_linear,condition = c("tiempo"),
+                 newdata = datagrid(tiempo=seq(1,3,by=0.1)))
+
+
+
+plot_trend_market<- 
+ggplot() + 
+  geom_hline(yintercept = weighted.mean(paneldata137$market,na.rm=T,w=paneldata137$ponderador02) ,linetype=2,size=1,alpha=0.5,color='gray')+
+  geom_ribbon(data=predicted_linear_time,aes(y = estimate,x = tiempo,ymin = conf.low,ymax = conf.high),alpha=0.3, color = "black",fill="white",linetype = 3, linewidth=0.5) + 
+  geom_line(data=predicted_linear_time,aes(y = estimate,x = tiempo),size = 1, color = "black",alpha=0.2)  +
+  geom_errorbar(data=predicted_factor_time,aes(y = estimate,x = factor(time),ymin = conf.low,ymax = conf.high),
+                color = "black",width=0.02) + 
+  geom_point(data = predicted_factor_time,aes(y = estimate,x = factor(time)),
+             size = 1.5, color = "black") + 
+  geom_line(data = predicted_factor_time,aes(y = estimate,x = factor(time),group=1),
+             size = 0.5, color = "black",linetype=2) +
+  scale_y_continuous(name=NULL,limits = c(1,3),n.breaks = 9,
+                     # labels=c("Strongly\ndisagree","","","","Disagree","","","","Neither agree\nnor disagree"),
+                     sec.axis =sec_axis(~ .,labels = c("(1) Strongly\ndisagree ","","",""," (2) Disagree","","","","(3) Neither agree\nnor disagree")))+
+  scale_x_discrete(name=NULL,labels=c("Time 1\n(2016)","Time 2\n(2018)","Time 3\n(2023)"),expand = expansion(add = 0.1)) +
+  # labs(caption = paste0("*Note*: The dashed line represents the sample mean for the three periods. The line corresponds to the linear trend with 95% CIs. Weighted estimates. *N* = ",format(dim(paneldata137)[1], big.mark = ","))) +
+  labs(title = "A) Market justice preferences")+
+  theme(
+    panel.grid.minor = element_blank(),
+    plot.subtitle = element_text(hjust = 0.5),
+    legend.position = "none",
+    plot.caption = element_markdown(hjust = 1, size = 10),
+    axis.text.y.right = element_text(size = 8)
+  );plot_trend_market
+# ggsave(
+#   plot = plot_trend_market,
+#   filename = "figure_1.png",dpi = "retina",
+#   path = here::here("output/images"),
+#   width = 2,
+#   height = 1.5,
+#   scale = 13,
+#   device = "png",
+#   units = "cm"
+# ) 
+```
+
+```{r network-diversity}
+# paneldata137 is the dataframe
+# ponderador02 is the cross-sectional weight
+# diversityclass is the dependent variable
+# time is the independent variable
+
+set1 <-  RColorBrewer::brewer.pal(n = 8, name = "Set1")
+options(ggplot2.discrete.fill = set1)
+options(ggplot2.discrete.colour = set1)
+ggplot2::theme_set(ggplot2::theme_bw())
+ggplot2::theme_update(text=ggplot2::element_text(size=15,  family="serif"))
+
+trend_diversity <-lm(diversityclass ~ factor(time),
+                      data = as.data.frame(paneldata137),
+                      weights = ponderador02)  # or "stata"/"HC1"/"HC2"/"HC3"
+predicted_factor_time<- predictions(trend_diversity,by = "time") %>% as.data.frame()
+
+paneldata137$tiempo<- as.numeric(paneldata137$time)
+trend_diversity_linear <- lm(diversityclass ~ tiempo,
+                      data = as.data.frame(paneldata137),
+                      weights = ponderador02) 
+predicted_linear_time<- 
+predictions(trend_diversity_linear,condition = c("tiempo"),
+                 newdata = datagrid(tiempo=seq(1,3,by=0.1)))
+
+plot_trend_diversity <- 
+ggplot() + 
+  geom_hline(yintercept = mean(paneldata137$diversityclass,na.rm=T,w=paneldata137$ponderador02) ,linetype=2,size=1,alpha=0.5,color='gray')+
+  geom_ribbon(data=predicted_linear_time,aes(y = estimate,x = tiempo,ymin = conf.low,ymax = conf.high),alpha=0.3, color = "black",fill="white",linetype = 3, linewidth=0.5) + 
+  geom_line(data=predicted_linear_time,aes(y = estimate,x = tiempo),size = 1, color = "black",alpha=0.2)  +
+  geom_errorbar(data=predicted_factor_time,aes(y = estimate,x = factor(time),ymin = conf.low,ymax = conf.high),
+                color = "black",width=0.02) + 
+  geom_point(data = predicted_factor_time,aes(y = estimate,x = factor(time)),
+             size = 1.5, color = "black") + 
+  geom_line(data = predicted_factor_time,aes(y = estimate,x = factor(time),group=1),
+             size = 0.5, color = "black",linetype=2) +
+  scale_y_continuous(name = NULL,limits = c(-0.3,0.3))+
+  scale_x_discrete(name=NULL,labels=c("Time 1\n(2016)","Time 2\n(2018)","Time 3\n(2023)"),expand = expansion(add = 0.1)) +
+  # labs(caption = paste0("*Note*: The dashed line represents the sample mean for the three periods. The red line corresponds to the linear trend with 95% CIs. Weighted estimates. *N* = ",format(dim(paneldata137)[1], big.mark = ","))) +
+  labs(title = "B) Network diversity") +
+  theme(
+    panel.grid.minor = element_blank(),
+    plot.subtitle = element_text(hjust = 0.5),
+    legend.position = "none",
+    plot.caption = element_markdown(hjust = 1, size = 10)
+  );plot_trend_diversity
+# ggsave(
+#   plot = plot_trend_diversity,
+#   filename = "figure_2.png",dpi = "retina",
+#   path = here::here("output/images"),
+#   width = 2,
+#   height = 1.5,
+#   scale = 13,
+#   device = "png",
+#   units = "cm"
+# ) 
+```
+
+```{r figure0001} 
+library(patchwork)
+plot_trend_market + plot_trend_diversity +plot_annotation(caption = paste0("Note: The dashed line represents the sample mean for the three periods. The gray line corresponds to the linear trend with 95% CIs. Weighted estimates. N = ",format(dim(paneldata137)[1], big.mark = ",")))  +
+  theme(
+    panel.grid.minor = element_blank(),
+    plot.subtitle = element_text(hjust = 0.5),
+    legend.position = "none",
+    plot.caption = element_markdown(hjust = 1, size = 10)
+  )
+
+ggsave(
+  plot = last_plot(),
+  filename = "figure_1.png",dpi = "retina",
+  path = here::here("output/images"),
+  width = 2,
+  height = 1.5,
+  scale = 15,
+  device = "png",
+  units = "cm"
+) 
+```
+
+```{r table-mobility}
+dftabmobility <- 
+frq(paneldata137$mobility_cat_adj_isco3,show.na = F) %>% 
+  as.data.frame() %>%
+  mutate(val2 = car::recode(val,
+  "c('Downward (Any to NEET)',
+    'Downward (H to L)',
+    'Downward (H to M)',
+    'Downward (M to L)') = 'Downward';
+  c('Upward (L to H)',
+    'Upward (L to M)',
+    'Upward (M to H)',
+    'Upward (NEET to Any)') = 'Upward'
+  ")) %>% 
+  select(val,val2,frq,raw.prc) %>% 
+  left_join(
+    frq(paneldata137$mobility_profile,show.na = F) %>% 
+      as.data.frame() %>% 
+      select(val2=val,frq2=frq,raw.prc2=raw.prc), by = "val2"
+  ) %>% 
+  select(val,frq,raw.prc,val2,frq2,raw.prc2) 
+  
+dftabmobility %>% 
+  kable(col.names = c("Mobility","Freq.","%","Mobility","Freq.","%"),
+        caption = "Table : Occupational socioeconomic status and intragenerational social mobility trajectories" ) %>% 
+  kable_classic(html_font = "sans",full_width = F) %>% 
+  collapse_rows(columns = 3:6)
+```
+
+# 02 Supplementary 
+
+## Descriptive tables
+
+
+```{r tableS01}
+df_occupations <- data.frame(
+  Status = c(
+    rep("Higher-status", 4),
+    rep("Intermediate-status", 4),
+    rep("Lower-status", 5)
+  ),
+  Occupation = c(
+    "Doctor", "Attorney", "University professor", "Manager of a large firm", # high-status (High-class)
+    "Accountant", "Secretary", "Shop assistant", "Preschool teacher", # intermediate-status (Intermediate class)
+    "Waiter", "Car mechanic", "Taxi driver", "Street vendor", "Office cleaner" # low-status (Workin class)
+  ),
+  "ISEI08" = c(88, 85, 77, 70, 60, 53, 43, 43, 34, 34, 30, 29, 16)
+  # Min = rep(0, 13),
+  # Max = rep(17, 13),
+  # Mean = c(2.1, 1.5, 1.7, 1.7, 1.7, 2.6, 2.7, 2.0, 1.0, 2.1, 2.3, 2.3, 1.7),
+  # SD = c(3.3, 2.4, 3.3, 3.2, 2.7, 3.6, 3.4, 2.9, 2.3, 2.7, 3.3, 3.8, 3.0)
+)
+
+df_occupations %>% 
+  kable(col.names = c("Group","Occupation","ISEI-08"),
+        caption = "Table A: occupations included in the position generator" ) %>%
+  collapse_rows(columns = 1, valign = "top") %>% 
+  kable_classic(html_font = "sans",full_width = F) %>% 
+  kableExtra::save_kable(file = here::here("output/tables/table_a03.html"))
+```
+
+```{r tableS01-S02}
+set1 <-  RColorBrewer::brewer.pal(n = 8, name = "Set1")
+options(ggplot2.discrete.fill = set1)
+options(ggplot2.discrete.colour = set1)
+ggplot2::theme_set(ggplot2::theme_bw())
+ggplot2::theme_update(text=ggplot2::element_text(size=15,  family="serif"))
+options(scipen=999)
+if (!require("pacman")) install.packages("pacman")
+pacman::p_load(dplyr,sjmisc,sjlabelled,haven,vtable)  
+
+df_tableA1 <- as.data.frame(paneldata137) %>% 
+  select(market,
+         entropy_contacts,know_total,crossclass,diversityclass,
+         # n_total,
+         mobility_profile,
+         sex,age,migrationw1,parenteducw1,partner,
+         time,
+         ) %>%
+  na.omit()
+
+df_tableA1$sex <- factor(df_tableA1$sex,c(1,2),c("Man","Woman"))
+df_tableA1$migrationw1 <- factor(df_tableA1$migrationw1,c(0,1),c("Not migrant","Migrant"))
+df_tableA1$partner <- factor(df_tableA1$partner,c(0,1),c("No partner","Has partner"))
+df_tableA1$time <- factor(df_tableA1$time,c(1,2,3),c("2016","2018","2023"))
+
+names(df_tableA1)
+varlab <-
+c("Market justice preferences",
+  "Entropy",
+  "Known occupations",
+  "Cross-class ties",
+  "Class-based network diversity",
+  # "Network size",
+  "Mobility trajectory",
+  "Sex",
+  "Age",
+  "Migration background",
+  "Parental education",
+  "Marital status",
+  "Wave"
+  )
+
+sjlabelled::set_label(df_tableA1) <- varlab
+
+
+tabA1 <- 
+st(dplyr::select(df_tableA1,-time),labels=T,
+   title="Table : Descriptive statistics for study variables",
+   out = "kable",
+   # numformat = formatfunc(digits = 1),
+   digits = 2,
+   factor.counts = T,
+   factor.numeric = F,
+   summ = list(
+     c('notNA(x)','mean(x)','sd(x)','min(x)','max(x)'),
+     c('notNA(x)','mean(x)','sd(x)','min(x)','max(x)')
+   ),
+   summ.names = list(
+     c('N','Mean (%)','SD','Min','Max'),
+     c('Count','Percent')   
+     )) %>% 
+    kable_classic(html_font = "sans",full_width = F) 
+
+tabA1
+kableExtra::save_kable(tabA1, here::here("output/tables/table_a01.html"))
+
+tabA2 <- 
+st(df_tableA1,labels=T,group = "time",
+   title="Table : Descriptive statistics for study variables for each wave",
+   out = "kable",
+   # numformat = formatfunc(digits = 1),
+   digits = 2,
+   # factor.counts = T,
+   factor.numeric = F,
+   summ = list(
+     c('notNA(x)','mean(x)','sd(x)','min(x)','max(x)'),
+     c('notNA(x)','mean(x)','sd(x)','min(x)','max(x)')
+   ),
+   summ.names = list(
+     c('N','Mean (%)','SD','Min','Max'),
+     c('Count','Percent')   
+     )) %>% 
+    kable_classic(html_font = "sans",full_width = F) %>% 
+   add_header_above(c(" " = 1, "2016" = 5, "2018" = 5,"2023" = 5))
+tabA2
+kableExtra::save_kable(tabA2, here::here("output/tables/table_a02.html"))
+```
+
+```{r tableS07}
+# Load required packages
+library(knitr)
+library(kableExtra)
+library(dplyr)
+
+# Create data frame with ISEI values and skill group (Main Scheme A)
+# Excluding armed forces (0000)
+isei_table <- data.frame(
+  `ISCO Group` = c("1000", "2000", "3000", "4000", "5000", 
+                   "6000", "7000", "8000", "9000"),
+  `Occupational Group` = c("Managers", 
+                           "Professionals", 
+                           "Technicians and associate professionals", 
+                           "Clerical support workers", 
+                           "Service and sales workers", 
+                           "Skilled agricultural workers", 
+                           "Craft and related trades workers", 
+                           "Plant and machine operators", 
+                           "Elementary occupations"),
+  `Mean ISEI` = c(53.7, 66.2, 50.8, 44.3, 35.8, 23.1, 32.2, 30.1, 18.5),
+  `Skill Level` = c("High", "High", "High", 
+                    "Intermediate", "Intermediate", "Intermediate", "Intermediate", "Intermediate", 
+                    "Low"),
+  check.names = FALSE
+)
+
+# Calculate skill group mean ISEI (average of Mean ISEI within each skill level)
+skill_means <- isei_table %>%
+  group_by(`Skill Level`) %>%
+  summarise(`Skill Group Mean ISEI` = round(mean(`Mean ISEI`), 1)) %>%
+  ungroup()
+
+# Join skill group means to main table
+final_table <- isei_table %>%
+  left_join(skill_means, by = "Skill Level") %>%
+  # Reorder columns exactly as requested
+  select(`ISCO Group`, `Occupational Group`, `Mean ISEI`, 
+         `Skill Level`, `Skill Group Mean ISEI`)
+
+# Generate kable table with collapsed Skill Level column
+kable(final_table, 
+      caption = "Table: occupational socioeconomic status by ISCO-08 Group and Skill Level",
+      digits = 1,
+      format = "html",      # change to "latex" for PDF output
+      booktabs = TRUE,
+      col.names = c("ISCO Group", "Occupational Group", "ISEI", "Scheme", "ISEI")
+) %>%
+  kable_classic(html_font = "sans",full_width = F) %>% 
+  # Collapse the Skill Level column for consecutive identical values
+  collapse_rows(columns = 4:5, valign = "middle")  # column 5 = Skill Level
+
+
+```
+
+
+
+## Principal component analysis
+
+```{r figureS01}
+library(ggplot2)
+library(patchwork)
+# Calculate summary statistics
+m1 <- mean(paneldata137$know_total, na.rm = TRUE)
+sd1 <- sd(paneldata137$know_total, na.rm = TRUE)
+m2 <- mean(paneldata137$entropy_contacts, na.rm = TRUE)
+sd2 <- sd(paneldata137$entropy_contacts, na.rm = TRUE)
+
+m3 <- mean(paneldata137$crossclass, na.rm = TRUE)
+sd3 <- sd(paneldata137$crossclass, na.rm = TRUE)
+
+
+frq(paneldata137$entropy_contacts)
+# Plot 1: Network known occupations (variety)
+p1 <- ggplot(paneldata137, aes(x = know_total,after_stat(scaled))) +
+  geom_density(fill = "#497abd", alpha = 0.5,adjust = 1) +
+  geom_vline(xintercept = m1, color = "#1c4d7a", linetype = "dashed", linewidth = 0.8) +
+  annotate("text", x = m1, y = 0.02,
+           label = sprintf("Mean = %.2f\nSD = %.2f", m1, sd1),
+           hjust = -0.1, vjust = 0, size = 3, color = "#1c4d7a") +
+  scale_x_continuous(limits = c(1, 13), breaks = 1:13) +
+  # scale_y_continuous(limits = c(0, 2)) +
+  labs(x = "Number known occupations (variety)", y = "Density")
+
+# Plot 2: Entropy of contacts (balance)
+p2 <- ggplot(paneldata137, aes(x = (entropy_contacts),after_stat(scaled))) +
+  geom_density(fill = "#c6524a", alpha = 0.5,adjust = 2) +
+  geom_vline(xintercept = m2, color = "#7a2b24", linetype = "dashed", linewidth = 0.8) +
+  annotate("text", x = m2, y = 0.02,
+           label = sprintf("Mean = %.2f\nSD = %.2f", m2, sd2),
+           hjust = -0.1, vjust = 0, size = 3, color = "#7a2b24") +
+  scale_x_continuous(limits = c(0,1), breaks = seq(0, 1, 0.1)) +
+  # scale_y_continuous(limits = c(0, 2)) +
+  labs(x = "Entropy of contacts (balance)", y = "Density")
+
+
+# Plot 3: cross-class (Embedding)
+p3 <- ggplot(paneldata137, aes(x = (crossclass),after_stat(scaled))) +
+  geom_density(fill = "#AD0000", alpha = 0.5,adjust = 3) +
+  geom_vline(xintercept = m3, color = "#7a2b24", linetype = "dashed", linewidth = 0.8) +
+  annotate("text", x = m3, y = 0.02,
+           label = sprintf("Mean = %.2f\nSD = %.2f", m3, sd3),
+           hjust = -0.1, vjust = 0, size = 3, color = "#7a2b24") +
+  scale_x_continuous(limits = c(1, 3)) +
+  # scale_y_continuous(limits = c(0, 2)) +
+  labs(x = "Cross-class ties (Embedding)", y = "Density")
+# Combine plots side by side
+p1 + p2 + p3
+
+ggsave(plot = last_plot(), filename = "figure_s01.png", path = here::here("output/images"), width = 3, height = 1, scale = 15, device = "png", units = "cm",dpi = "retina")
+```
+

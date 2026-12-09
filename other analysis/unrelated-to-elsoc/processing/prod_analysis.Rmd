@@ -1,0 +1,561 @@
+---
+title: "Análisis de datos"
+date: "`r format(Sys.time(), '%A %d %B %Y %X')`"
+output: 
+  html_document: 
+    toc: yes
+    code_folding: hide
+    toc_float: 
+      collapsed: true
+      smooth_scroll: false
+      number_sections: true
+editor_options: 
+  chunk_output_type: console
+---
+
+# Setup
+
+```{r}
+set1 <-  RColorBrewer::brewer.pal(n = 8, name = "Set1")
+options(ggplot2.discrete.fill = set1)
+options(ggplot2.discrete.colour = set1)
+ggplot2::theme_set(ggplot2::theme_bw())
+ggplot2::theme_update(text=ggplot2::element_text(size=15,  family="serif"))
+options(scipen=999)
+if (!require("pacman")) install.packages("pacman")
+pacman::p_load(dplyr,ggplot2,haven,ggrepel,gridExtra,panelr,sjmisc,sjlabelled)  
+rm(list=ls())
+
+
+issp2019<- haven::read_dta(here::here(here::here("other analysis/unrelated-to-elsoc/input/data/original/ZA7600_v3-0-0.dta")))
+
+issp2019$mjsalud<- sjmisc::rec(drop_labels(car::recode(issp2019$v30,"c(-9,-8)=NA"),drop.na = T),rec = "rev")
+
+issp2019$mjeduca<- sjmisc::rec(drop_labels(car::recode(issp2019$v31,"c(-9,-8)=NA"),drop.na = T),rec = "rev")
+
+frq(issp2019$mjsalud)
+frq(issp2019$mjeduca)
+
+issp2019$mjsalud1 <- as.numeric(car::recode(issp2019$mjsalud,"c(5,4)=1;c(3,2,1)=0"))
+issp2019$mjeduc1 <- as.numeric(car::recode(issp2019$mjeduca,"c(5,4)=1;c(3,2,1)=0"))
+
+issp2019$WEIGHT
+
+frq(issp2019$mjsalud1)
+
+
+library(dplyr)
+library(ggplot2)
+
+# Step 1: Aggregate data and flag CL
+issp_country <- issp2019 %>%
+  group_by(c_alphan) %>%
+  summarise(
+    mj_health = weighted.mean(mjsalud1, na.rm = TRUE,WEIGHT),
+    mj_educ = weighted.mean(mjeduc1, na.rm = TRUE,WEIGHT)
+  ) %>%
+  mutate(highlight = ifelse(c_alphan == "CL", "Chile", "Other"))
+
+# Step 2: Compute correlation
+cor_val <- cor(issp_country$mj_educ, issp_country$mj_health, use = "complete.obs")
+
+# Step 3: Plot
+ggplot(issp_country, aes(x = mj_educ, y = mj_health, label = c_alphan)) +
+  geom_point(aes(color = highlight), size = 3) +
+  geom_text(vjust = -0.5, size = 3.2, aes(color = highlight)) +
+  geom_smooth(method = "lm", se = FALSE, linetype = "dashed", color = "gray40") +
+  geom_vline(xintercept = mean(issp_country$mj_educ, na.rm = TRUE), linetype = "dotted", color = "darkgray") +
+  geom_hline(yintercept = mean(issp_country$mj_health, na.rm = TRUE), linetype = "dotted", color = "darkgray") +
+  scale_color_manual(values = c("Chile" = "firebrick", "Other" = "steelblue")) +
+  labs(
+    title = "Market Justice Preferences in Health and Education (% of support)",
+    subtitle = "Country-level averages (Chile highlighted)",
+    x = "Mean Market Justice in Education",
+    y = "Mean Market Justice in Health",
+    caption = paste0("Pearson correlation (country-level): r = ", round(cor_val, 3)),
+    color = NULL
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(legend.position = "none")
+
+```
+
+```{r}
+library(dplyr)
+library(ggplot2)
+library(tidyr)
+library(forcats)
+
+# Step 1: Country-level means
+issp_country <- issp2019 %>%
+  group_by(c_alphan) %>%
+  summarise(
+    mj_health = weighted.mean(mjsalud1, na.rm = TRUE,WEIGHT),
+    mj_educ = weighted.mean(mjeduc1, na.rm = TRUE,WEIGHT)
+  ) %>%
+  mutate(highlight = ifelse(c_alphan == "CL", "Chile", "Other"))
+
+# Step 2: Add sample mean as a pseudo-country
+avg_row <- issp_country %>%
+  summarise(
+    c_alphan = "Average",
+    mj_health = mean(mj_health, na.rm = TRUE),
+    mj_educ = mean(mj_educ, na.rm = TRUE),
+    highlight = "Sample Mean"
+  )
+
+# Step 3: Combine real countries + average
+issp_combined <- bind_rows(issp_country, avg_row)
+
+# Step 4: Reshape for plotting
+issp_long <- issp_combined %>%
+  pivot_longer(cols = c(mj_educ, mj_health), names_to = "domain", values_to = "mean_value") %>%
+  mutate(
+    domain = recode(domain,
+      "mj_educ" = "Market Justice in Education",
+      "mj_health" = "Market Justice in Health"
+    ),
+    c_alphan = fct_reorder(c_alphan, mean_value)
+  )
+
+# Step 5: Plot with labels and sample mean bar
+ggplot(issp_long, aes(x = c_alphan, y = mean_value, fill = highlight)) +
+  geom_col() +
+  geom_text(aes(label = round(mean_value, 2)), hjust = -0.1, size = 3) +
+  facet_wrap(~ domain, scales = "free_y") +
+  scale_fill_manual(values = c("Chile" = "firebrick", "Other" = "gray70", "Sample Mean" = "black")) +
+  labs(
+    title = "Country-Level Market Justice Preferences (% of Support)",
+    x = "Country",
+    y = "Mean Score",
+    fill = NULL
+  ) +
+  coord_flip() +
+  theme_minimal(base_size = 13) +
+  theme(legend.position = "none")
+
+```
+
+
+```{r setup}
+knitr::opts_chunk$set(warning = FALSE, message = FALSE)
+options(scipen=9999) # desactivar notacion cientifica
+```
+
+```{r}
+set1 <-  RColorBrewer::brewer.pal(n = 8, name = "Set1")
+options(ggplot2.discrete.fill = set1)
+options(ggplot2.discrete.colour = set1)
+ggplot2::theme_set(ggplot2::theme_bw())
+ggplot2::theme_update(text=ggplot2::element_text(size=15,  family="serif"))
+options(scipen=999)
+if (!require("pacman")) install.packages("pacman")
+pacman::p_load(dplyr,ggplot2,haven,ggrepel,gridExtra,panelr,sjmisc)  
+rm(list=ls())
+load(here::here("input/data/proc/elsoc_long_clean.RData"))
+```
+
+
+```{r}
+
+table(elsoc_long$c06_01,elsoc_long$ola)
+
+
+elsoc_long %>% 
+  filter(ola==1) %>% 
+  select(c06_01,c06_02,c06_03) %>% 
+  sjPlot::plot_likert(cat.neutral = 3)
+
+elsoc_long %>% 
+  filter(ola==3) %>% 
+  select(c06_01,c06_02,c06_03) %>% 
+  sjPlot::plot_likert(cat.neutral = 3)
+
+elsoc_long %>% 
+  filter(ola==6) %>% 
+  select(c06_01,c06_02,c06_03) %>% 
+  sjPlot::plot_likert(cat.neutral = 3)
+
+elsoc_long %>% filter(ola==3) %>% frq(c06_01,weights = ponderador02)
+elsoc_long %>% filter(ola==3) %>% frq(c06_02,weights = ponderador02)
+elsoc_long %>% filter(ola==3) %>% frq(c06_03,weights = ponderador02)
+
+
+
+elsoc_long$trust_udi<- factor(car::recode(elsoc_long$c06_01,"1=0;2:5=1"))
+elsoc_long$trust_dc <- factor(car::recode(elsoc_long$c06_02,"1=0;2:5=1"))
+elsoc_long$trust_pc <- factor(car::recode(elsoc_long$c06_03,"1=0;2:5=1"))
+
+elsoc_long %>% filter(ola==3) %>% frq(trust_udi,weights = ponderador02)
+elsoc_long %>% filter(ola==3) %>%frq(trust_dc,weights = ponderador02)
+elsoc_long %>% filter(ola==3) %>%frq(trust_pc,weights = ponderador02)
+
+
+
+```
+
+
+```{r}
+dfreg <-
+elsoc_long %>%
+  group_by(idencuesta) %>%
+  mutate(just_educ = if_else(ola == 5 & is.na(just_educ), last(just_educ[ola == 6]), just_educ),
+         just_salud = if_else(ola == 5 & is.na(just_salud), last(just_salud[ola == 6]), just_salud),
+         just_pension = if_else(ola == 5 & is.na(just_pension), last(just_pension[ola == 6]), just_pension)) %>%
+  ungroup()
+
+dfreg$market<- rowMeans(dfreg[,c("just_educ","just_salud","just_pension")],na.rm = T)
+dfreg$market <- ((dfreg$market-min(dfreg$market,na.rm = T))/(max(dfreg$market,na.rm = T)-min(dfreg$market,na.rm = T)))*100
+sjlabelled::set_label(dfreg$market) <- "Market-based distribution of social services (3 items)"
+dfreg$market2<- rowMeans(dfreg[,c("just_educ","just_salud")],na.rm = T)
+dfreg$market2 <- ((dfreg$market2-min(dfreg$market2,na.rm = T))/(max(dfreg$market2,na.rm = T)-min(dfreg$market2,na.rm = T)))*100
+sjlabelled::set_label(dfreg$market2) <- "Market-based distribution of social services (2 items)"
+
+```
+
+
+```{r}
+rm(list=ls())
+load(here::here("input/data/proc/elsoc_long_clean.RData"))
+pacman::p_load(correlation,lme4,plm,panelr,texreg,dplyr,estimatr)  
+dfreg <-
+elsoc_long %>%
+  group_by(idencuesta) %>%
+  mutate(just_educ = if_else(ola == 5 & is.na(just_educ), last(just_educ[ola == 6]), just_educ),
+         just_salud = if_else(ola == 5 & is.na(just_salud), last(just_salud[ola == 6]), just_salud),
+         just_pension = if_else(ola == 5 & is.na(just_pension), last(just_pension[ola == 6]), just_pension)) %>%
+  ungroup()
+
+dfreg$market<- rowMeans(dfreg[,c("just_educ","just_salud","just_pension")],na.rm = T)
+dfreg$market <- ((dfreg$market-min(dfreg$market,na.rm = T))/(max(dfreg$market,na.rm = T)-min(dfreg$market,na.rm = T)))*100
+sjlabelled::set_label(dfreg$market) <- "Market-based distribution of social services (3 items)"
+dfreg$market2<- rowMeans(dfreg[,c("just_educ","just_salud")],na.rm = T)
+dfreg$market2 <- ((dfreg$market2-min(dfreg$market2,na.rm = T))/(max(dfreg$market2,na.rm = T)-min(dfreg$market2,na.rm = T)))*100
+sjlabelled::set_label(dfreg$market2) <- "Market-based distribution of social services (2 items)"
+
+df1 <-  
+dfreg %>%
+  filter(ola %in% c(1,3,5) & muestra == 1) %>%
+  select(id="idencuesta",ola,
+         diversityclass=diversity,
+         # market=market2,
+         market,
+         # diversityclass,
+         starts_with("ps_"),
+         quintil_fx=quintil,
+         educyear_fx=educyear,
+         class=egp8_hh_label_na,
+         edad_fx,
+         sexo_fx,
+         perineq,effort,talent,n_total,weights1=ponderador_long_total) %>% 
+  arrange(ola) %>% 
+  # mutate(id=as.character()) %>% 
+  na.omit()
+
+table(df1$ola)
+df1$time <- df1$ola
+df1$ola <- NULL
+
+
+models <- 
+list(
+lmer(market ~ time +(1| id), data = df1,weights = ),
+lmer(market ~ time + diversityclass+ (1|id),data=df1),
+lmer(market ~ time + diversityclass+quintil_fx+(1|id),data=df1),
+lmer(market ~ time + diversityclass+quintil_fx+educyear_fx +(1|id),data=df1),
+lmer(market ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+(1|id),data=df1),
+lmer(market ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+(1|id),data=df1),
+lmer(market ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(1|id),data=df1),
+lmer(market ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1)
+# lmer(market ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class*time+(time|id),data=df1)
+# lmer(market ~ time + diversityclass*quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1),
+# lmer(market ~ time + diversityclass*educyear_fx+quintil_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1),
+# lmer(market ~ time + diversityclass*class+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1)
+)
+
+
+models <- 
+list(
+lm_robust(market ~ time ,fixed_effects = ~ id, data = df1,weights = weights1),
+lm_robust(market ~ time + diversityclass,fixed_effects = ~ id,data=df1,weights = weights1),
+lm_robust(market ~ time + diversityclass+quintil_fx,fixed_effects = ~ id,data=df1,weights = weights1),
+lm_robust(market ~ time + diversityclass+quintil_fx+educyear_fx, fixed_effects = ~ id,data=df1,weights = weights1),
+lm_robust(market ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx,fixed_effects = ~ id,data=df1,weights = weights1),
+lm_robust(market ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total,fixed_effects = ~ id,data=df1,weights = weights1),
+lm_robust(market ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class,fixed_effects = ~ id,data=df1,weights = weights1)
+# ,
+# lm_robust(market ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1)
+# lmer(market ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class*time+(time|id),data=df1)
+# lmer(market ~ time + diversityclass*quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1),
+# lmer(market ~ time + diversityclass*educyear_fx+quintil_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1),
+# lmer(market ~ time + diversityclass*class+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1)
+)
+
+knitreg(models,ci.force = FALSE)
+```
+
+```{r}
+models <- 
+list( 
+lmer(perineq ~ time +(1| id), data = df1),
+lmer(perineq ~ time + diversityclass+ (1|id),data=df1),
+lmer(perineq ~ time + diversityclass+quintil_fx+(1|id),data=df1),
+lmer(perineq ~ time + diversityclass+quintil_fx+educyear_fx +(1|id),data=df1),
+lmer(perineq ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+(1|id),data=df1),
+lmer(perineq ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+(1|id),data=df1),
+lmer(perineq ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(1|id),data=df1),
+lmer(perineq ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1) 
+,
+lmer(perineq ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+quintil_fx*time+(time|id),data=df1),
+lmer(perineq ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+educyear_fx*time+(time|id),data=df1),
+lmer(perineq ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class*time+(time|id),data=df1)
+# ,
+# lmer(perineq ~ time + diversityclass*quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1),
+# lmer(perineq ~ time + diversityclass*educyear_fx+quintil_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1),
+# lmer(perineq ~ time + diversityclass*class+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1)
+)
+
+screenreg(models, use.ci = F)
+```
+
+# Pro-social behavior
+
+```{r}
+pssocial <- 
+df1 %>% 
+  # filter(time==5) %>% 
+  select(starts_with("ps_"))   
+
+for (i in names(pssocial)) {
+  pssocial[[i]] <- factor(x = pssocial[[i]])
+}
+
+cormat<- polycor::hetcor(pssocial,parallel = T)
+corrplot::corrplot.mixed(cormat$correlations)
+
+
+pssocial_1 <- 
+df1 %>% 
+  filter(time==1) %>%
+  select(id,starts_with("ps_"))  
+
+pssocial_3 <- 
+df1 %>% 
+  filter(time==3) %>%
+  select(id,starts_with("ps_"))  
+
+pssocial_5 <- 
+df1 %>% 
+  filter(time==5) %>%
+  select(id,starts_with("ps_"))  
+
+
+prosocial_wide <- left_join(pssocial_1,pssocial_3,by="id",suffix = c("_w1","_w3"))
+
+
+prosocial_wide <- left_join(prosocial_wide,pssocial_5,by="id")
+
+
+for (i in names(prosocial_wide)) {
+  prosocial_wide[[i]] <- factor(x = prosocial_wide[[i]])
+}
+
+cormat <-
+  prosocial_wide %>% select(starts_with("ps_mone"),starts_with("ps_dona"),starts_with("ps_volu")) %>%
+  # na.omit() %>% 
+  polycor::hetcor(parallel = T,use = "pairwise.complete.obs")
+corrplot::corrplot.mixed(cormat$correlations)
+
+df1$psocial<- rowMeans(df1[,c("ps_mone","ps_dona","ps_volu")],na.rm = T)
+```
+
+
+```{r ps_mone}
+models <- 
+list( 
+lmer(ps_mone ~ time +(1| id), data = df1),
+lmer(ps_mone ~ time + diversityclass+ (1|id),data=df1),
+lmer(ps_mone ~ time + diversityclass+quintil_fx+(1|id),data=df1),
+lmer(ps_mone ~ time + diversityclass+quintil_fx+educyear_fx +(1|id),data=df1),
+lmer(ps_mone ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+(1|id),data=df1),
+lmer(ps_mone ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+(1|id),data=df1),
+lmer(ps_mone ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(1|id),data=df1),
+lmer(ps_mone ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+perineq+(1|id),data=df1),
+lmer(ps_mone ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+perineq+(diversityclass|id),data=df1) 
+,
+lmer(ps_mone ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+perineq+quintil_fx*time+(time|id),data=df1),
+lmer(ps_mone ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+perineq+educyear_fx*time+(time|id),data=df1),
+lmer(ps_mone ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+perineq+class*time+(time|id),data=df1)
+# ,
+# lmer(perineq ~ time + diversityclass*quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1),
+# lmer(perineq ~ time + diversityclass*educyear_fx+quintil_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1),
+# lmer(perineq ~ time + diversityclass*class+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1)
+)
+screenreg(models)
+
+
+modelsw <- 
+list( 
+lmer(ps_mone ~ time +(1| id), data = df1,weights = weights1),
+lmer(ps_mone ~ time + diversityclass+ (1|id),data=df1,weights = weights1),
+lmer(ps_mone ~ time + diversityclass+quintil_fx+(1|id),data=df1,weights = weights1),
+lmer(ps_mone ~ time + diversityclass+quintil_fx+educyear_fx +(1|id),data=df1,weights = weights1),
+lmer(ps_mone ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+(1|id),data=df1,weights = weights1),
+lmer(ps_mone ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+(1|id),data=df1,weights = weights1),
+lmer(ps_mone ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(1|id),data=df1,weights = weights1),
+lmer(ps_mone ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+perineq+(1|id),data=df1,weights = weights1),
+lmer(ps_mone ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+perineq+(diversityclass|id),data=df1,weights = weights1) 
+,
+lmer(ps_mone ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+perineq+quintil_fx*time+(time|id),data=df1,weights = weights1),
+lmer(ps_mone ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+perineq+educyear_fx*time+(time|id),data=df1,weights = weights1),
+lmer(ps_mone ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+perineq+class*time+(time|id),data=df1,weights = weights1)
+# ,
+# lmer(perineq ~ time + diversityclass*quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1),
+# lmer(perineq ~ time + diversityclass*educyear_fx+quintil_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1),
+# lmer(perineq ~ time + diversityclass*class+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1)
+)
+screenreg(modelsw)
+```
+
+```{r ps_dona}
+models <- 
+list( 
+lmer(ps_dona ~ time +(1| id), data = df1),
+lmer(ps_dona ~ time + diversityclass+ (1|id),data=df1),
+lmer(ps_dona ~ time + diversityclass+quintil_fx+(1|id),data=df1),
+lmer(ps_dona ~ time + diversityclass+quintil_fx+educyear_fx +(1|id),data=df1),
+lmer(ps_dona ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+(1|id),data=df1),
+lmer(ps_dona ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+(1|id),data=df1),
+lmer(ps_dona ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(1|id),data=df1),
+lmer(ps_dona ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+perineq+(1|id),data=df1),
+lmer(ps_dona ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+perineq+(diversityclass|id),data=df1) 
+,
+lmer(ps_dona ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+perineq+quintil_fx*time+(time|id),data=df1),
+lmer(ps_dona ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+perineq+educyear_fx*time+(time|id),data=df1),
+lmer(ps_dona ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+perineq+class*time+(time|id),data=df1)
+# ,
+# lmer(perineq ~ time + diversityclass*quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1),
+# lmer(perineq ~ time + diversityclass*educyear_fx+quintil_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1),
+# lmer(perineq ~ time + diversityclass*class+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1)
+)
+screenreg(models)
+
+
+modelsw <- 
+list( 
+lmer(ps_dona ~ time +(1| id), data = df1,weights = weights1),
+lmer(ps_dona ~ time + diversityclass+ (1|id),data=df1,weights = weights1),
+lmer(ps_dona ~ time + diversityclass+quintil_fx+(1|id),data=df1,weights = weights1),
+lmer(ps_dona ~ time + diversityclass+quintil_fx+educyear_fx +(1|id),data=df1,weights = weights1),
+lmer(ps_dona ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+(1|id),data=df1,weights = weights1),
+lmer(ps_dona ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+(1|id),data=df1,weights = weights1),
+lmer(ps_dona ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(1|id),data=df1,weights = weights1),
+lmer(ps_dona ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+perineq+(1|id),data=df1,weights = weights1),
+lmer(ps_dona ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+perineq+(diversityclass|id),data=df1,weights = weights1) 
+,
+lmer(ps_dona ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+perineq+quintil_fx*time+(time|id),data=df1,weights = weights1),
+lmer(ps_dona ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+perineq+educyear_fx*time+(time|id),data=df1,weights = weights1),
+lmer(ps_dona ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+perineq+class*time+(time|id),data=df1,weights = weights1)
+# ,
+# lmer(perineq ~ time + diversityclass*quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1),
+# lmer(perineq ~ time + diversityclass*educyear_fx+quintil_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1),
+# lmer(perineq ~ time + diversityclass*class+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1)
+)
+screenreg(modelsw)
+```
+
+```{r ps_volu}
+models <- 
+list( 
+lmer(ps_volu ~ time +(1| id), data = df1),
+lmer(ps_volu ~ time + diversityclass+ (1|id),data=df1),
+lmer(ps_volu ~ time + diversityclass+quintil_fx+(1|id),data=df1),
+lmer(ps_volu ~ time + diversityclass+quintil_fx+educyear_fx +(1|id),data=df1),
+lmer(ps_volu ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+(1|id),data=df1),
+lmer(ps_volu ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+(1|id),data=df1),
+lmer(ps_volu ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(1|id),data=df1),
+lmer(ps_volu ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+perineq+(1|id),data=df1),
+lmer(ps_volu ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+perineq+(diversityclass|id),data=df1) 
+,
+lmer(ps_volu ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+perineq+quintil_fx*time+(time|id),data=df1),
+lmer(ps_volu ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+perineq+educyear_fx*time+(time|id),data=df1),
+lmer(ps_volu ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+perineq+class*time+(time|id),data=df1)
+# ,
+# lmer(perineq ~ time + diversityclass*quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1),
+# lmer(perineq ~ time + diversityclass*educyear_fx+quintil_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1),
+# lmer(perineq ~ time + diversityclass*class+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1)
+)
+screenreg(models)
+
+
+modelsw <- 
+list( 
+lmer(ps_volu ~ time +(1| id), data = df1,weights = weights1),
+lmer(ps_volu ~ time + diversityclass+ (1|id),data=df1,weights = weights1),
+lmer(ps_volu ~ time + diversityclass+quintil_fx+(1|id),data=df1,weights = weights1),
+lmer(ps_volu ~ time + diversityclass+quintil_fx+educyear_fx +(1|id),data=df1,weights = weights1),
+lmer(ps_volu ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+(1|id),data=df1,weights = weights1),
+lmer(ps_volu ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+(1|id),data=df1,weights = weights1),
+lmer(ps_volu ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(1|id),data=df1,weights = weights1),
+lmer(ps_volu ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+perineq+(1|id),data=df1,weights = weights1),
+lmer(ps_volu ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+perineq+(diversityclass|id),data=df1,weights = weights1) 
+,
+lmer(ps_volu ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+perineq+quintil_fx*time+(time|id),data=df1,weights = weights1),
+lmer(ps_volu ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+perineq+educyear_fx*time+(time|id),data=df1,weights = weights1),
+lmer(ps_volu ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+perineq+class*time+(time|id),data=df1,weights = weights1)
+# ,
+# lmer(perineq ~ time + diversityclass*quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1),
+# lmer(perineq ~ time + diversityclass*educyear_fx+quintil_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1),
+# lmer(perineq ~ time + diversityclass*class+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1)
+)
+screenreg(modelsw)
+```
+
+```{r pssocial}
+models <- 
+list( 
+lmer(psocial ~ time +(1| id), data = df1),
+lmer(psocial ~ time + diversityclass+ (1|id),data=df1),
+lmer(psocial ~ time + diversityclass+quintil_fx+(1|id),data=df1),
+lmer(psocial ~ time + diversityclass+quintil_fx+educyear_fx +(1|id),data=df1),
+lmer(psocial ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+(1|id),data=df1),
+lmer(psocial ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+(1|id),data=df1),
+lmer(psocial ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(1|id),data=df1),
+lmer(psocial ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+perineq+(1|id),data=df1),
+lmer(psocial ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+perineq+(diversityclass|id),data=df1) 
+,
+lmer(psocial ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+perineq+quintil_fx*time+(time|id),data=df1),
+lmer(psocial ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+perineq+educyear_fx*time+(time|id),data=df1),
+lmer(psocial ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+perineq+class*time+(time|id),data=df1)
+# ,
+# lmer(perineq ~ time + diversityclass*quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1),
+# lmer(perineq ~ time + diversityclass*educyear_fx+quintil_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1),
+# lmer(perineq ~ time + diversityclass*class+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1)
+)
+screenreg(models)
+
+
+modelsw <- 
+list( 
+lmer(psocial ~ time +(1| id), data = df1,weights = weights1),
+lmer(psocial ~ time + diversityclass+ (1|id),data=df1,weights = weights1),
+lmer(psocial ~ time + diversityclass+quintil_fx+(1|id),data=df1,weights = weights1),
+lmer(psocial ~ time + diversityclass+quintil_fx+educyear_fx +(1|id),data=df1,weights = weights1),
+lmer(psocial ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+(1|id),data=df1,weights = weights1),
+lmer(psocial ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+(1|id),data=df1,weights = weights1),
+lmer(psocial ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(1|id),data=df1,weights = weights1),
+lmer(psocial ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+perineq+(1|id),data=df1,weights = weights1),
+lmer(psocial ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+perineq+(diversityclass|id),data=df1,weights = weights1) 
+,
+lmer(psocial ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+perineq+quintil_fx*time+(time|id),data=df1,weights = weights1),
+lmer(psocial ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+perineq+educyear_fx*time+(time|id),data=df1,weights = weights1),
+lmer(psocial ~ time + diversityclass+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+perineq+class*time+(time|id),data=df1,weights = weights1)
+# ,
+# lmer(perineq ~ time + diversityclass*quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1),
+# lmer(perineq ~ time + diversityclass*educyear_fx+quintil_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1),
+# lmer(perineq ~ time + diversityclass*class+quintil_fx+educyear_fx+edad_fx+sexo_fx+n_total+class+(diversityclass|id),data=df1)
+)
+screenreg(modelsw)
+```
+
+

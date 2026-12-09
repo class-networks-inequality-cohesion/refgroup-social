@@ -1,0 +1,1816 @@
+---
+title: "Análisis de datos"
+date: "`r format(Sys.time(), '%A %d %B %Y %X')`"
+output: 
+  html_document: 
+    toc: yes
+    code_folding: hide
+    toc_float: 
+      collapsed: true
+      smooth_scroll: false
+      number_sections: true
+editor_options: 
+  chunk_output_type: console
+---
+
+# Setup
+
+```{r dfreg}
+set1 <-  RColorBrewer::brewer.pal(n = 8, name = "Set1")
+options(ggplot2.discrete.fill = set1)
+options(ggplot2.discrete.colour = set1)
+ggplot2::theme_set(ggplot2::theme_bw())
+ggplot2::theme_update(text=ggplot2::element_text(size=15,  family="serif"))
+options(scipen=999)
+if (!require("pacman")) install.packages("pacman")
+rm(list=ls())
+# load(here::here("input/data/proc/elsoc_long_clean.RData"))
+load(here::here("input/data/proc/elsoc_long_clean.RData")); elsoc_long<- elsoc_long
+pacman::p_load(DIGCLASS,correlation,lme4,plm,panelr,texreg,dplyr,marginaleffects,ggplot2,sjmisc,MLMusingR,ggExtra,sjPlot)  
+dfreg <- elsoc_long 
+
+# Fix ISCO codes missing-------------------------------------------------------
+{dfreg$isco_replace <- car::recode(dfreg$m03, "
+'Operador de maquina pesada'=8332; 'Particular'=9999; 'Administracion'=3431;
+'No sabe'=9999; 'No responde'=9999;
+'Realiza capacitaciones a poblacion en general'=2359; 'Consultor'=2419;
+'Independiente'=9999; 'Abastecedor'=9333;
+'Supervisor de aislaciones termicas'=3122; 'Operador vial'=8332;
+'Manualidades'=7318; 'Tecnico en educacion diferencial'=3320;
+'Logistica'=4323; 'Tecnico en alimentos'=3142;
+'Planificadora de mantenimiento'=3122; 'Jefe zonal de insumos agricolas'=1221;
+'Trabajador independiente'=9999; 'Ingeniero en prevension de riesgo'=2149;
+'Empresa de reciclaje'=9611; 'Rentista'=9999; 'Supervisor de audiores'=1221;
+'Jefe de laboratorio'=1229; 'Obrero'=9329; 'Obrero calificado'=7219;
+'Recaudadora en servicio de agua potable rural'=4211;
+'Fabrica cosméticos naturales'=8229; 'Ventas online de todo tipo de cosas'=5220;
+'Reparación de ropa'=7433;
+'Buzo comercial, supervisor de buzos manda a los buzos realicen su trabajo en un barco 30 días y 30 días libres.'=8340;
+'Asistente de operaciones del rubro acuícola cultivo de salmones'=6151;
+'Trabajador por cuenta propia ,mantención de computadores y gasfitería'=7230;
+'Coordinación de operaciones terrestres coordina el combustible y los embarques supervisor, despachador de vuelos'=3154;
+'Asistente de parvulos'=5131; 'Educadora de parvulo'=2342;
+'Tecnico educacion parvularia'=5131;
+'Jefe de mantencion , esta acargo de personal de mantenimiento de maquinaria industriales en planta ganadora de frutas'=3122;
+'Prevencion de riegos, capacitacion deseguridad'=2149; 'Odontologa'=2222;
+'Tecnico en parvulos, educa a ninnos menores'=5131; 'Consultor ambiental'=2143;
+'Ingeniero en prevencion de riesgo supervisa personal en planta'=2149;
+'Nutricionista,en consultorios publico'=3222;
+'Kinesiologa hace terapias de rehabilitacion en los hogares.... como ejercicios para recuperar los desgarros, contracturas y lesiones muscululares.'=3226;
+'Auxiliar de parvulos'=5131; 'Tecnico en parvulos'=5131;
+'Asistente de parvulos en jardin particular. Cuida a los ninnos bajo su cuidado ( comida, aseo personal, muda, etc)'=5131;
+'Kinesiologo'=3226; 'Ingeniero en prevencion de riegos y medio ambiente'=2149;
+'Tecnico en odontologia en sala de esterilizacion del cesfam. prepara y esteriliza el instrumental dental'=3226;
+'Dentista'=2222; 'Nutricionista'=3222; 'Laboratorista dental'=7220;
+'Asistente de educadora en aula'=5131;
+'Tecnico diferencial, trabaja con ninnos con dificultadesbe aprendizaje'=3320;
+'Quimico farmaceutico'=2223;
+'Trabaja independiente'=9999;
+'Practicante'=9999;
+'Proempleos'=999;
+'Asistente de parvulos en un colegio'=5131;
+'No sabe/no reponde'=9999;
+'Asistente de parvulo en colegio'=5131;
+'Dentista endodoncia'=2222;
+'Tecnico parvulos'=5131;
+'Kinesiologa'=3226;
+'Educadora de parvulos'=2342;
+'Tecnico parvularia'=5131;
+'Asistente de parvulos jardin infantil municipal'=5131;
+'Tecnico en educacion parvularia'=5131;
+'Tecnico en parvulos jardin infantil'=5131;
+'Administrativo de la municipalidad en area de rehabilitacion kinesiologia (discspacidad)'=4115;
+'Realiza clases y tratamientos de terapias complementarias.'=3226;
+'Asistente de parvulos sala cuna'=5131;
+'Ingeniero en prevencion de riesgos'=2149;
+'Encargado de operaciones de seguridad.'=2139;
+else = NA
+")}
+
+dfreg$isco_replace <- as.character(dfreg$isco_replace);table(dfreg$isco_replace);table(is.na(dfreg$isco88res_3))
+dfreg$isco88res_3<- ifelse(is.na(dfreg$isco88res_3),yes = dfreg$isco_replace,no = dfreg$isco88res_3);table(is.na(dfreg$isco88res_3))
+dfreg$isco88res_3 <- car::recode(dfreg$isco88res_3, "
+  3452 = 3471;
+  1252 = 1221;
+  5164 = 5163;
+  9999:9988:9955 = 9999;
+  7318 = 7330;
+  4323 = 4133;
+  9611 = 9161;
+  9329 = 9329;
+  7219 = 7213;
+  3154 = 3144;
+  2342 = 2320")
+# Create ISCO 88 families-, 1 digit and grouped in 3 (Upper, intermediate, Lower)
+dfreg$isco08res_3<- DIGCLASS::isco88_to_isco08(dfreg$isco88res_3,label = FALSE,to_factor = FALSE)
+dfreg %>% select(m03,isco88res_3,isco08res_3) %>% filter(!is.na(m03)& is.na(isco88res_3)) %>% head(20)
+dfreg$isco08res_3 <- ifelse(dfreg$isco08res_3 %in% c(3452,1252,5164,9999,9955,9988),"2000",dfreg$isco08res_3)
+dfreg$isco08_1lvl <- DIGCLASS::isco08_swap(dfreg$isco08res_3,from = 4,to = 1)
+frq(dfreg$isco08_1lvl)
+dfreg$isco03 <- car::recode(dfreg$isco08_1lvl,"1000:3000=3;c(4000,5000,6000,7000,8000)=2;9000=1")
+frq(dfreg$isco03)
+dfreg %>% select(m03,isco88res,isco88res_2,isco88res_3,isco08res_3,isco08_1lvl,isco03) %>% filter(isco03 == 0)
+table(dfreg$isco03,dfreg$ola)
+tab_xtab(dfreg$isco03,dfreg$m02,show.na = T)
+dfreg$isco03_neet <- ifelse(is.na(dfreg$isco03)&dfreg$m02 %in%c(4,5,6,7,8,9),4,dfreg$isco03)
+# Income -----------------------------------------------------------------------
+# Deflator
+# For 2021: CPI = 3.9  (baseline)
+# For 2021: CPI = 12.8%
+# For 2021: CPI = 7.2%
+# For 2019: CPI = 3.0%
+# For 2018: CPI = 2.6%
+# For 2017: CPI = 2,3#
+# For 2016: CPI = 2.7%
+
+# The CPI values relative to 2021 are:
+# 2019 CPI: 97.09
+# 2018 CPI: 97.47
+# 2017 CPI: 97.75
+# 2016 CPI: 97.37
+
+# 2023: 100.00
+# 2022: 88.69
+# 2021: 82.75
+# 2019: 80.34
+# 2018: 78.31
+# 2017: 76.56
+# 2016: 74.54
+
+dfreg$cpi <- dfreg$ola
+dfreg$cpi <- car::recode(dfreg$cpi,"1=74.54;2=76.56;3=78.31;4=78.31;5=82.75;6=88.69;7=100")
+dfreg$real_income <- as.numeric((dfreg$ing_pc/dfreg$cpi)* 100)
+dfreg$real_income_eq <- as.numeric((dfreg$ing_pc_eq/dfreg$cpi)* 100)
+dfreg <- 
+dfreg %>% 
+  group_by(ola) %>% 
+  mutate(weighted_mean_income=weighted.mean(x = real_income_eq,w = ponderador02,na.rm = T),
+         income_distance = real_income_eq-weighted_mean_income) %>% as.data.frame()
+dfreg$ing_pc_100 <- (dfreg$real_income_eq) # each unit is 100.000 CLP
+
+# Educational level ------------------------------------------------------------
+dfreg$univ <- car::recode(as.numeric(dfreg$educ),"5=1;1:4=0")
+
+# Occupational socioeconomic status (individual) -------------------------------
+dfreg$isei3 <- factor(ntile(dfreg$isei08res,3)) # Categorical ISEI
+dfreg$isei3res_na <- factor(ifelse(is.na(dfreg$isei3),yes = 99,no = dfreg$isei3))
+dfreg$isei_c<- car::recode(dfreg$isei08res,"NA=0") # Numeric ISEI
+
+# Occupational socioeconomic status (household) --------------------------------
+dfreg <- dfreg %>% sjmisc::row_means(isei08,isei08res,n = 1,var = "iseiavg",append = T)
+dfreg$iseiavg3 <- ntile(dfreg$iseiavg,3)
+dfreg$iseiavg3 <- as.factor(car::recode(dfreg$iseiavg3,"NA=99"))
+dfreg$iseiavg <- car::recode(dfreg$iseiavg,"NA=0")
+
+dfreg$iseires_hh <- ifelse(is.na(dfreg$isei08res),yes = dfreg$isei08, no = dfreg$isei08res)
+dfreg$iseires_hh3 <- ntile(dfreg$iseires_hh,3)
+dfreg$iseires_hh3 <- as.factor(car::recode(dfreg$iseires_hh3,"NA=99"))
+dfreg$iseires_hh <- car::recode(dfreg$iseires_hh,"NA=0")
+
+# Market justice preference index ----------------------------------------------
+dfreg$market<- rowMeans(dfreg[,c("just_educ","just_salud","just_pension")],na.rm = T)
+sjlabelled::set_label(dfreg$market) <- "Market-based distribution of social services (3 items)"
+
+library(tidyr)
+df_filled <- dfreg %>%
+  arrange(idencuesta, ola) %>%      # ordenar!
+  group_by(idencuesta) %>%
+  fill(market, .direction = "down") %>%   # LOCF
+  ungroup()
+
+
+orgas <-  dfreg %>% select(idencuesta,ola,egp=egp7_espinoza,mem_jjvv:mem_stud)
+names(orgas)
+orgas %>% select(starts_with("mem_")) %>% 
+  plot_stackfrq()
+
+frq(orgas$mem_jjvv)
+vars <- c(
+  "mem_jjvv", "mem_reli", "mem_poli", "mem_unio",
+  "mem_grem", "mem_char", "mem_spor", "mem_stud"
+)
+
+orgas[ paste0(vars, "_d") ] <-
+  lapply(orgas[vars], function(x)
+    as.numeric(car::recode(x, "1=0; 2:3=1; else=NA",as.numeric = T))
+  )
+
+table(orgas$mem_jjvv,orgas$mem_jjvv_d)
+
+# orgas <- orgas %>% filter(ola==3)
+
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(ggalluvial)
+
+# identificar automáticamente las variables de organizaciones
+org_vars <- grep("_d$", names(orgas), value = TRUE)
+
+# pasar a formato long (una fila = una membresía)
+orgas_long <- orgas %>%
+  select(egp, all_of(org_vars)) %>%
+  pivot_longer(
+    cols = all_of(org_vars),
+    names_to = "organization",
+    values_to = "member"
+  ) %>%
+  filter(member == 2)
+
+flows <- orgas_long %>%
+  count(egp, organization)
+
+flows <- flows %>%
+  mutate(
+    organization = gsub("mem_|_d", "", organization)
+  )
+
+flows<- flows %>% filter(!is.na(egp))
+
+ggplot(flows,
+       aes(axis1 = egp,
+           axis2 = organization,
+           y = n)) +
+  geom_alluvium(aes(fill = egp), alpha = 0.8, width = 1/12) +
+  geom_stratum(width = 1/6, color = "grey30") +
+  geom_text(stat = "stratum",
+            aes(label = after_stat(stratum)),
+            size = 3) +
+  theme_minimal() +
+  labs(
+    title = "Flows from Social Class to Voluntary Organizations",
+    subtitle = "Each flow represents a membership (multiple memberships per individual allowed)",
+    x = NULL,
+    y = "Number of memberships",
+    fill = "Social class"
+  )
+
+
+library(dplyr)
+library(tidyr)
+
+org_vars <- grep("_d$", names(orgas), value = TRUE)
+
+orgas_long <- orgas %>%
+  select(egp, all_of(org_vars)) %>%
+  pivot_longer(
+    cols = all_of(org_vars),
+    names_to = "organization",
+    values_to = "member"
+  ) %>%
+  filter(member == 2) %>%
+  mutate(
+    organization = gsub("mem_|_d", "", organization)
+  )
+
+counts <- orgas_long %>%
+  count(organization, egp)
+org_size <- counts %>%
+  group_by(organization) %>%
+  summarise(total = sum(n), .groups = "drop")
+
+composition <- counts %>%
+  left_join(org_size, by = "organization") %>%
+  mutate(
+    share = n / total
+  )
+
+library(ggplot2)
+
+shape_values <- c(16, 17, 15, 18, 1, 2, 0, 8)
+
+ggplot(composition,
+       aes(x = organization,
+           y = share,
+           fill = egp,
+           shape = egp)) +
+  geom_point(
+    position = position_dodge(width = 0.3),
+    size = 3
+  ) +
+  scale_shape_manual(values = shape_values) +
+  scale_y_continuous(
+    limits = c(0, 0.3),
+    labels = scales::percent_format(accuracy = 1)
+  ) +
+  labs(
+    x = "Voluntary organization",
+    y = "Class composition (%)",
+    fill = "Social class",
+    shape = "Social class"
+  ) +
+  theme_gray() +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  )
+
+
+
+
+# Set Analytical sample-------------------------------------------------------------
+df1 <-  
+dfreg %>%
+  filter(ola %in% c(1,3,5,7)) %>%
+  # filter(m45==1) %>%
+  # filter(m02 %in% c(1,2,3)) %>% # in labor market
+  # filter(m02 %in% c(1,2,3,6)) %>% # economically active
+  # filter(m02 %in% c(1,2,3,6,7)) %>% # economically active + careworkers
+  # filter(m02 %in% c(1,2,3,6,5)) %>% # economically active + pensioner (Those who are or have been in the labor market)
+  # filter(m02 %in% c(1,2,3,6,5,7)) %>% # economically active + pensioner + careworker
+  # filter(!(isei3res_na == 99 & m02 %in% c(1,2,3))) %>% # Those who have occupation are in the labor market, and those who does not have ISCO are the outsiders (houselabor, retired, students).
+  filter(muestra==1 & idencuesta!=3577497540) %>%
+  select(id="idencuesta",ola,muestra,
+         entropy_contacts,
+         num_high,
+         num_middle,
+         num_low,
+         know_total,
+         isei_avg=mean_isei,
+         n_total,
+         just_educ,
+         just_salud,
+         just_pension,
+         market,
+         isei=isei3res_na,
+         iseiavg3,
+         isei_c,
+         isco03_neet,
+         age=m0_edad,
+         sex=sexo,
+         m02,
+         weights1=ponderador_long_total,
+         ponderador02,
+         ) %>%
+  # mutate(income=log(income)) %>% filter(!is.infinite(income)) %>%
+  filter(age>=15) %>% # The INE classifies and characterizes all persons of working age (15 years and older), according to their relationship with the labor force, identifying those who are in the labor force (employed and unemployed) and those who are not (formerly known as "inactive").
+  arrange(ola)  %>% 
+  group_by(id) %>% 
+  mutate(observations=n(),
+         time = as.numeric(ola)) 
+
+# Mobility profiles (individual) -----------------------------------------------
+df1$mobility <- car::recode(df1$isei,"99=0")
+df1$mobility <- as.numeric(df1$mobility)
+df1 <- 
+df1 %>%
+  group_by(id) %>%
+  mutate(
+    n_obs   = n(),                                # total waves per person
+    n_mob1  = sum(mobility == 1, na.rm = TRUE),   # how many of those waves have mobility==1
+    n_mob2  = sum(mobility == 2, na.rm = TRUE),   # how many of those waves have mobility==2
+    n_mob3  = sum(mobility == 3, na.rm = TRUE),   # how many of those waves have mobility==3
+    n_mob4  = sum(mobility == 4, na.rm = TRUE),   # how many of those waves have mobility==4    
+    prop_mob1 = n_mob1 / n_obs,                   # optional: the share of waves in mobility==1
+    prop_mob2 = n_mob2 / n_obs,                   # optional: the share of waves in mobility==2
+    prop_mob3 = n_mob3 / n_obs,                   # optional: the share of waves in mobility==3
+    prop_mob4 = n_mob4 / n_obs,                   # optional: the share of waves in mobility==4    
+  ) %>%
+  ungroup()
+
+mobility_proportion <- df1 %>% select(id,mobility,n_obs,n_mob1,prop_mob1,n_mob2,prop_mob2,n_mob3,prop_mob3,n_mob4,prop_mob4) %>% arrange(id)
+# NEET =  not in employment, education or training
+# Source: https://www.oecd.org/en/data/indicators/youth-not-in-employment-education-or-training-neet.html
+{isei_mobility <- df1 %>%
+  arrange(id, time) %>%
+  group_by(id) %>%
+  summarise(
+    isei_first = first(mobility[!is.na(mobility)]),
+    isei_last  = last(mobility[!is.na(mobility)]),
+    isei_mode  = mode(mobility[!is.na(mobility)]),
+    n_obs=mean(n_obs),
+    prop_mob1= mean(prop_mob1),
+    prop_mob2= mean(prop_mob2),
+    prop_mob3= mean(prop_mob3),
+    prop_mob4= mean(prop_mob4),
+  ) %>%
+  mutate(
+    mobility_cat = case_when(
+      isei_first == 1 & isei_last == 1 ~ "Stable: NEET",
+      isei_first == 2 & isei_last == 2 ~ "Stable: low",
+      isei_first == 3 & isei_last == 3 ~ "Stable: middle",
+      isei_first == 4 & isei_last == 4 ~ "Stable: high",
+      isei_first == 2 & isei_last == 3 ~ "Upward (L to M)",
+      isei_first == 3 & isei_last == 4 ~ "Upward (M to H)",
+      isei_first == 2 & isei_last == 4 ~ "Upward (L to H)",
+      isei_first == 1 & isei_last %in% c(4,3,2) ~ "Upward (NEET to Any)",            
+      isei_first == 4 & isei_last == 3 ~ "Downward (H to M)",
+      isei_first == 4 & isei_last == 2 ~ "Downward (H to L)",
+      isei_first == 3 & isei_last == 2 ~ "Downward (M to L)",
+      isei_first %in% c(4,3,2) & isei_last == 1 ~ "Downward (Any to NEET)",      
+      TRUE                             ~ NA_character_
+    )
+  ) %>%
+  mutate(mobility_cat = factor(
+    mobility_cat,
+  )) %>% 
+ arrange(-n_obs)
+}
+frq(isei_mobility$mobility_cat)
+table(isei_mobility$mobility_cat,isei_mobility$n_obs)
+mobility_categories<- c("Downward (Any to NEET)","Downward (H to L)","Downward (H to M)","Downward (M to L)",
+  "Upward (L - H)","Upward (L - M)","Upward (M - H)","Upward (NEET to Any)")  
+# Individuals with more than 75% of the time in NEET, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility$toNEET <- ifelse(isei_mobility$prop_mob1 >=0.75 & isei_mobility$n_obs>=3 & isei_mobility$mobility_cat %in% mobility_categories,1,0)
+# Individuals with more than 75% of the time in Low, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility$toStLow <- ifelse(isei_mobility$prop_mob2 >=0.75 & isei_mobility$n_obs>=3 & isei_mobility$mobility_cat %in% mobility_categories,1,0)
+# Individuals with more than 75% of the time in Middle, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility$toStMid <- ifelse(isei_mobility$prop_mob3 >=0.75 & isei_mobility$n_obs>=3 & isei_mobility$mobility_cat %in% mobility_categories,1,0)
+# Individuals with more than 75% of the time in High, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility$toStHig <- ifelse(isei_mobility$prop_mob4 >=0.75 & isei_mobility$n_obs>=3 & isei_mobility$mobility_cat %in% mobility_categories,1,0)
+isei_mobility$mobility_cat_adj <- isei_mobility$mobility_cat
+isei_mobility$mobility_cat_adj[isei_mobility$toNEET==1] <- "Stable: NEET"
+isei_mobility$mobility_cat_adj[isei_mobility$toStLow==1] <-"Stable: low"
+isei_mobility$mobility_cat_adj[isei_mobility$toStMid==1] <-"Stable: middle" 
+isei_mobility$mobility_cat_adj[isei_mobility$toStHig==1] <-"Stable: high" 
+
+isei_mobility_isei <- isei_mobility
+
+# Mobility profile (including head of household ISEI)---------------------------
+# df1$mobility <- car::recode(df1$iseires_hh3,"99=0")
+df1$mobility <- car::recode(df1$iseiavg3,"99=0")
+df1$mobility <- as.numeric(df1$mobility)
+df1 <- 
+df1 %>%
+  group_by(id) %>%
+  mutate(
+    n_obs   = n(),                                # total waves per person
+    n_mob1  = sum(mobility == 1, na.rm = TRUE),   # how many of those waves have mobility==1
+    n_mob2  = sum(mobility == 2, na.rm = TRUE),   # how many of those waves have mobility==2
+    n_mob3  = sum(mobility == 3, na.rm = TRUE),   # how many of those waves have mobility==3
+    n_mob4  = sum(mobility == 4, na.rm = TRUE),   # how many of those waves have mobility==4    
+    prop_mob1 = n_mob1 / n_obs,                   # optional: the share of waves in mobility==1
+    prop_mob2 = n_mob2 / n_obs,                   # optional: the share of waves in mobility==2
+    prop_mob3 = n_mob3 / n_obs,                   # optional: the share of waves in mobility==3
+    prop_mob4 = n_mob4 / n_obs,                   # optional: the share of waves in mobility==4    
+  ) %>%
+  ungroup()
+
+# NEET =  not in employment, education or training
+# Source: https://www.oecd.org/en/data/indicators/youth-not-in-employment-education-or-training-neet.html
+{isei_mobility_hh <- df1 %>%
+  arrange(id, time) %>%
+  group_by(id) %>%
+  summarise(
+    isei_first = first(mobility[!is.na(mobility)]),
+    isei_last  = last(mobility[!is.na(mobility)]),
+    isei_mode  = mode(mobility[!is.na(mobility)]),
+    n_obs=mean(n_obs),
+    prop_mob1= mean(prop_mob1),
+    prop_mob2= mean(prop_mob2),
+    prop_mob3= mean(prop_mob3),
+    prop_mob4= mean(prop_mob4),
+  ) %>%
+  mutate(
+    mobility_cat = case_when(
+      isei_first == 1 & isei_last == 1 ~ "Stable: NEET",
+      isei_first == 2 & isei_last == 2 ~ "Stable: low",
+      isei_first == 3 & isei_last == 3 ~ "Stable: middle",
+      isei_first == 4 & isei_last == 4 ~ "Stable: high",
+      isei_first == 2 & isei_last == 3 ~ "Upward (L to M)",
+      isei_first == 3 & isei_last == 4 ~ "Upward (M to H)",
+      isei_first == 2 & isei_last == 4 ~ "Upward (L to H)",
+      isei_first == 1 & isei_last %in% c(4,3,2) ~ "Upward (NEET to Any)",            
+      isei_first == 4 & isei_last == 3 ~ "Downward (H to M)",
+      isei_first == 4 & isei_last == 2 ~ "Downward (H to L)",
+      isei_first == 3 & isei_last == 2 ~ "Downward (M to L)",
+      isei_first %in% c(4,3,2) & isei_last == 1 ~ "Downward (Any to NEET)",      
+      TRUE                             ~ NA_character_
+    )
+  ) %>%
+  mutate(mobility_cat = factor(
+    mobility_cat,
+  )) %>% 
+ arrange(-n_obs)
+}
+frq(isei_mobility_hh$mobility_cat)
+table(isei_mobility$mobility_cat,isei_mobility$n_obs)
+mobility_categories<- c("Downward (Any to NEET)","Downward (H to L)","Downward (H to M)","Downward (M to L)",
+  "Upward (L - H)","Upward (L - M)","Upward (M - H)","Upward (NEET to Any)")  
+# Individuals with more than 75% of the time in NEET, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility_hh$toNEET <- ifelse(isei_mobility_hh$prop_mob1 >=0.75 & isei_mobility_hh$n_obs>=3 & isei_mobility_hh$mobility_cat %in% mobility_categories,1,0)
+# Individuals with more than 75% of the time in Low, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility_hh$toStLow <- ifelse(isei_mobility_hh$prop_mob2 >=0.75 & isei_mobility_hh$n_obs>=3 & isei_mobility_hh$mobility_cat %in% mobility_categories,1,0)
+# Individuals with more than 75% of the time in Middle, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility_hh$toStMid <- ifelse(isei_mobility_hh$prop_mob3 >=0.75 & isei_mobility_hh$n_obs>=3 & isei_mobility_hh$mobility_cat %in% mobility_categories,1,0)
+# Individuals with more than 75% of the time in High, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility_hh$toStHig <- ifelse(isei_mobility_hh$prop_mob4 >=0.75 & isei_mobility_hh$n_obs>=3 & isei_mobility_hh$mobility_cat %in% mobility_categories,1,0)
+isei_mobility_hh$mobility_cat_adj <- isei_mobility_hh$mobility_cat
+isei_mobility_hh$mobility_cat_adj[isei_mobility_hh$toNEET==1] <- "Stable: NEET"
+isei_mobility_hh$mobility_cat_adj[isei_mobility_hh$toStLow==1] <-"Stable: low"
+isei_mobility_hh$mobility_cat_adj[isei_mobility_hh$toStMid==1] <-"Stable: middle" 
+isei_mobility_hh$mobility_cat_adj[isei_mobility_hh$toStHig==1] <-"Stable: high" 
+
+frq(isei_mobility_hh$mobility_cat_adj)
+
+isei_mobility_hh<- isei_mobility_hh %>% rename(mobility_cat_adj_hh=mobility_cat_adj)
+
+# Mobility profiles (individual by ISCO08) -----------------------------------------------
+df1$mobility <- car::recode(df1$isco03_neet,"c(4,NA)=0")
+df1$mobility <- as.numeric(df1$mobility)+1
+df1 <- 
+df1 %>%
+  group_by(id) %>%
+  mutate(
+    n_obs   = n(),                                # total waves per person
+    n_mob1  = sum(mobility == 1, na.rm = TRUE),   # how many of those waves have mobility==1
+    n_mob2  = sum(mobility == 2, na.rm = TRUE),   # how many of those waves have mobility==2
+    n_mob3  = sum(mobility == 3, na.rm = TRUE),   # how many of those waves have mobility==3
+    n_mob4  = sum(mobility == 4, na.rm = TRUE),   # how many of those waves have mobility==4    
+    prop_mob1 = n_mob1 / n_obs,                   # optional: the share of waves in mobility==1
+    prop_mob2 = n_mob2 / n_obs,                   # optional: the share of waves in mobility==2
+    prop_mob3 = n_mob3 / n_obs,                   # optional: the share of waves in mobility==3
+    prop_mob4 = n_mob4 / n_obs,                   # optional: the share of waves in mobility==4    
+  ) %>%
+  ungroup()
+
+mobility_proportion <- df1 %>% select(id,mobility,n_obs,n_mob1,prop_mob1,n_mob2,prop_mob2,n_mob3,prop_mob3,n_mob4,prop_mob4) %>% arrange(id)
+# NEET =  not in employment, education or training
+# Source: https://www.oecd.org/en/data/indicators/youth-not-in-employment-education-or-training-neet.html
+{isei_mobility <- df1 %>%
+  arrange(id, time) %>%
+  group_by(id) %>%
+  summarise(
+    isei_first = first(mobility[!is.na(mobility)]),
+    isei_last  = last(mobility[!is.na(mobility)]),
+    isei_mode  = mode(mobility[!is.na(mobility)]),
+    n_obs=mean(n_obs),
+    prop_mob1= mean(prop_mob1),
+    prop_mob2= mean(prop_mob2),
+    prop_mob3= mean(prop_mob3),
+    prop_mob4= mean(prop_mob4),
+  ) %>%
+  mutate(
+    mobility_cat = case_when(
+      isei_first == 1 & isei_last == 1 ~ "Stable: NEET",
+      isei_first == 2 & isei_last == 2 ~ "Stable: low",
+      isei_first == 3 & isei_last == 3 ~ "Stable: middle",
+      isei_first == 4 & isei_last == 4 ~ "Stable: high",
+      isei_first == 2 & isei_last == 3 ~ "Upward (L to M)",
+      isei_first == 3 & isei_last == 4 ~ "Upward (M to H)",
+      isei_first == 2 & isei_last == 4 ~ "Upward (L to H)",
+      isei_first == 1 & isei_last %in% c(4,3,2) ~ "Upward (NEET to Any)",            
+      isei_first == 4 & isei_last == 3 ~ "Downward (H to M)",
+      isei_first == 4 & isei_last == 2 ~ "Downward (H to L)",
+      isei_first == 3 & isei_last == 2 ~ "Downward (M to L)",
+      isei_first %in% c(4,3,2) & isei_last == 1 ~ "Downward (Any to NEET)",      
+      TRUE                             ~ NA_character_
+    )
+  ) %>%
+  mutate(mobility_cat = factor(
+    mobility_cat,
+  )) %>% 
+ arrange(-n_obs)
+}
+frq(isei_mobility$mobility_cat)
+table(isei_mobility$mobility_cat,isei_mobility$n_obs)
+mobility_categories<- c("Downward (Any to NEET)","Downward (H to L)","Downward (H to M)","Downward (M to L)",
+  "Upward (L - H)","Upward (L - M)","Upward (M - H)","Upward (NEET to Any)")  
+# Individuals with more than 75% of the time in NEET, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility$toNEET <- ifelse(isei_mobility$prop_mob1 >=0.75 & isei_mobility$n_obs>=3 & isei_mobility$mobility_cat %in% mobility_categories,1,0)
+# Individuals with more than 75% of the time in Low, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility$toStLow <- ifelse(isei_mobility$prop_mob2 >=0.75 & isei_mobility$n_obs>=3 & isei_mobility$mobility_cat %in% mobility_categories,1,0)
+# Individuals with more than 75% of the time in Middle, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility$toStMid <- ifelse(isei_mobility$prop_mob3 >=0.75 & isei_mobility$n_obs>=3 & isei_mobility$mobility_cat %in% mobility_categories,1,0)
+# Individuals with more than 75% of the time in High, have at least 3 observations and are wrongly classified as Downward or Upward mobility.
+isei_mobility$toStHig <- ifelse(isei_mobility$prop_mob4 >=0.75 & isei_mobility$n_obs>=3 & isei_mobility$mobility_cat %in% mobility_categories,1,0)
+isei_mobility$mobility_cat_adj <- isei_mobility$mobility_cat
+isei_mobility$mobility_cat_adj[isei_mobility$toNEET==1] <- "Stable: NEET"
+isei_mobility$mobility_cat_adj[isei_mobility$toStLow==1] <-"Stable: low"
+isei_mobility$mobility_cat_adj[isei_mobility$toStMid==1] <-"Stable: middle" 
+isei_mobility$mobility_cat_adj[isei_mobility$toStHig==1] <-"Stable: high" 
+
+isei_mobility_isco <- isei_mobility
+isei_mobility_isco <- isei_mobility_isco %>% rename(mobility_cat_adj_isco3=mobility_cat_adj)
+frq(isei_mobility_isco$mobility_cat_adj_isco3)
+
+# Prepare final dataset---------------------------------------------------------
+df1 <-  df1 %>%
+  left_join(isei_mobility_isei %>% select(id,mobility_cat,mobility_cat_adj), by = "id") %>%
+  filter(!(isei == 99 & m02 %in% c(1,2,3))) 
+
+df1 <-  df1 %>%
+  left_join(isei_mobility_hh %>% select(id,mobility_cat_adj_hh), by = "id") %>%
+  filter(!(isei == 99 & m02 %in% c(1,2,3))) 
+
+df1 <-  df1 %>%
+  left_join(isei_mobility_isco %>% select(id,mobility_cat_adj_isco3), by = "id") %>%
+  filter(!(isei == 99 & m02 %in% c(1,2,3)))
+
+save(df1,file = here::here("input/data/proc/analytic_panel_na.RData"))
+df1 <-  df1 %>% na.omit(df1)
+paneldata <- panelr::panel_data(df1, id = id, wave = time)
+save(paneldata,file = here::here("input/data/proc/analytic_panel_listwise.RData")) #listwise
+```
+
+# 01 Paper
+
+## Regression fixed effects
+
+```{r prep-data}
+pacman::p_load(dplyr, tidyr, purrr, sjmisc, lme4, plm, panelr, estimatr, ordinal, 
+               marginaleffects, MLMusingR, correlation, 
+               ggplot2, ggExtra, ggalluvial, ggtext, sjPlot, broom, 
+               texreg, knitr, kableExtra)
+load(file = here::here("input/data/proc/analytic_panel_listwise.RData"));paneldata137 <- paneldata 
+
+paneldata137 <- paneldata137 %>% group_by(id) %>% mutate(n_obs=n())
+
+# standardize predictors--------------------------------------------------------
+paneldata137$isei_avg <- as.numeric(scale(paneldata137$isei_avg))
+paneldata137$n_total <- as.numeric(scale(paneldata137$n_total))
+paneldata137$isei <- factor(paneldata137$isei,levels = c(1,2,3,99))
+paneldata137$isei <- relevel(paneldata137$isei,ref = 2)
+paneldata137$age <- paneldata137$age 
+paneldata137$neet <- ifelse(paneldata137$isei==99,1,0)
+# If lab status is NEET, then ISEI =10
+paneldata137$isei_c <- ifelse(paneldata137$isei_c ==0,10,paneldata137$isei_c) 
+paneldata137$isco03_neet <- factor(paneldata137$isco03_neet)
+
+# Network diversity for longitudinal analysis
+pca_fit_v10 <- 
+  psych::principal(r = as.data.frame(paneldata137) %>% 
+                     select("entropy_contacts","know_total"),
+                   nfactors = 1,rotate = "varimax",scores = T,missing = T, 
+                   cor = "cor",weight = paneldata137$weights1)
+paneldata137$diversityclass <- as.numeric(pca_fit_v10$scores)
+```
+
+
+```{r table001}
+mkt_just2   <- plm(market ~ isei_c+age+I(age^2),data=paneldata137,weights = weights1, model="within",effect = "twoways")
+mkt_just2.0 <- plm(market ~ n_total+isei_avg+age+I(age^2),data=paneldata137,weights = weights1, model="within",effect = "twoways")
+mkt_just2.1 <- plm(market ~ diversityclass+age+I(age^2),data=paneldata137,weights = weights1, model="within",effect = "twoways")
+mkt_just2.2 <- plm(market ~ diversityclass+n_total+isei_avg+isei_c+age+I(age^2),data=paneldata137,weights = weights1, model="within",effect = "twoways")
+mkt_just2.3 <- plm(market ~ diversityclass+I(diversityclass^2)+isei_c+age+I(age^2)+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoways")
+mkt_just2.4 <- plm(market ~ diversityclass+I(diversityclass^2)+isei_c+age+I(age^2),data=paneldata137,weights = weights1, model="within",effect = "twoways")
+
+# Table 1: Fixed effects regression for market justice preferences and network diversity--------
+market_models_fe <- list(mkt_just2,mkt_just2.0,mkt_just2.1,mkt_just2.2,mkt_just2.3)
+screenreg(market_models_fe,stars = c(0.001, 0.01, 0.05, 0.1),digits = 3)
+custom.coef.map = list(
+                       "isei1"="Low",
+                       "isei3"="High",
+                       "isei99"="NEET",
+                       "isei_c" = "Occupational status (ISEI)",
+                       "isei_avg"="Network status","n_total"="Network size",                       
+                       "diversityclass" = "Network diversity",
+                       "I(diversityclass^2)" = "Network diversity²",
+                       "age" = "Age",
+                       "I(age^2)" = "Age²",
+                       "diversityclass:isei2"="Diversity : to Middle",
+                       "diversityclass:isei3"="Diversity : to High",
+                       "diversityclass:isei99"="Diversity : to NEET")
+htmlreg(
+  market_models_fe,single.row = F,
+  caption.above = T,digits = 3,
+  caption = "Table 1: Fixed effects regression for market justice preferences and network diversity",
+  stars = c(0.001, 0.01, 0.05, 0.1),
+  # groups = list("ISEI (ref.= from Intermediate)" = 1:3
+  #               ),
+  custom.coef.map = custom.coef.map,
+  include.ci = FALSE,
+  omit.coef = "(Intercept)|(time)",
+  custom.gof.rows =  list(
+    "Unit FE" = c("Yes", "Yes","Yes","Yes","Yes"),
+    "Time FE" = c("Yes", "Yes","Yes","Yes","Yes")
+  ),
+  include.rsquared = F,
+  include.adjrs = F,
+  file = "output/tables/table001.html",
+  custom.note = "%stars; Standard errors in parentheses."
+)
+```
+
+```{r figure001}
+# Predicted means --------------------------------------------------------------
+diversity_values <- seq(min(paneldata137$diversityclass), max(paneldata137$diversityclass), by = 0.1)
+int_diversity <- mkt_just2.2
+df_pred1 <- marginaleffects::predictions(int_diversity, condition = c("diversityclass"), newdata = datagrid(diversityclass = diversity_values))
+marginaleffects::predictions(int_diversity, condition = c("diversityclass"), newdata = datagrid(diversityclass = c(min(paneldata137$diversityclass), mean(paneldata137$diversityclass), max(paneldata137$diversityclass), -1, 1)))
+
+plot_fig1 <- df_pred1 %>% ggplot(aes(y = estimate, x = diversityclass, ymin = conf.low, ymax = conf.high)) + geom_ribbon(alpha = 0.1, color = "black") + geom_line(size = 1, color = "black") + geom_point(size = 2, color = "black") + scale_y_continuous(limits = c(1.5, 2.5)) + scale_x_continuous(limits = c(min(paneldata137$diversityclass), max(paneldata137$diversityclass))) + labs(caption = paste0("*Note*: N = ", nobs(int_diversity), ". 95% CIs. Based in Model 4 in Table 1"), x = "Network diversity (z-score)", y = "Market justice preferences") + theme(plot.caption = element_markdown(hjust = 1, size = 13), legend.position = "none")
+plot_fig1
+ggsave(plot = plot_fig1, filename = "figure1a.png", path = "output/images", width = 1.5, height = 1, scale = 15, device = "png", units = "cm")
+
+diversity_values <- seq(min(paneldata137$diversityclass), max(paneldata137$diversityclass), by = 0.1)
+int_diversity <- mkt_just2.3
+df_pred2 <- marginaleffects::predictions(int_diversity, condition = c("diversityclass"), newdata = datagrid(diversityclass = diversity_values))
+
+marginaleffects::predictions(int_diversity, condition = c("diversityclass"), newdata = datagrid(diversityclass = c(min(paneldata137$diversityclass), mean(paneldata137$diversityclass), max(paneldata137$diversityclass), -1, 1)))
+
+plot_fig1 <- df_pred2 %>% ggplot(aes(y = estimate, x = diversityclass, ymin = conf.low, ymax = conf.high)) + geom_ribbon(alpha = 0.1, color = "black") + geom_line(size = 1, color = "black") + geom_point(size = 2, color = "black") + scale_y_continuous(limits = c(1.5, 2.5)) + scale_x_continuous(limits = c(min(paneldata137$diversityclass), max(paneldata137$diversityclass))) + labs(caption = paste0("*Note*: N = ", nobs(int_diversity), ". 95% CIs. Model 3."), x = "Network diversity (z-score)", y = "Market justice preferences") + theme(plot.caption = element_markdown(hjust = 1, size = 13), legend.position = "none")
+
+ggsave(plot = last_plot(), filename = "figure1b.png", path = "output/images", width = 1.5, height = 1, scale = 15, device = "png", units = "cm")
+
+df_pred1$type <- "linear"
+df_pred2$type <- "quadratic"
+df_pred3<- bind_rows(df_pred1,df_pred2)
+
+library(ggtext)
+library(ggbreak)
+df_pred3 %>%
+  ggplot(aes(
+    x = diversityclass, 
+    y = estimate, 
+    ymin = conf.low, 
+    ymax = conf.high,
+    group = type,
+    colour = type,
+    fill = type
+  )) +
+  geom_ribbon(alpha = 0.08) +
+  geom_line(aes(alpha = type), linewidth = 1.2) +
+  geom_point(aes(alpha = type), size = 2) +
+  scale_alpha_manual(values = c("linear" = 1, "quadratic" = 0.4), guide = "none") +
+  scale_colour_manual(values = c("linear" = "#1b4f72", "quadratic" = "#aeb6bf"),labels= c("Model 4","Model 5")) +
+  scale_fill_manual(values = c("linear" = "#1b4f72", "quadratic" = "#aeb6bf"),labels= c("Model 4","Model 5")) +
+  scale_y_continuous(limits = c(1.75, 2.5)) +
+  scale_x_continuous(limits = c(min(paneldata137$diversityclass), max(paneldata137$diversityclass))) +
+  labs(
+    x = "Network diversity (z-score)",
+    y = "Market justice preferences",
+    caption = paste0("*Note*: N = ", nobs(int_diversity), ". 95% CIs. Based on Models in Table 1")
+  ) +
+  theme(
+    plot.caption = element_markdown(hjust = 1, size = 13),
+    legend.position = c(0.90, 0.1), # bottom right (x=right, y=bottom)
+    legend.title = element_blank(),
+  )
+ggsave(plot = last_plot(), filename = "figure1.png", path = "output/images", width = 1.5, height = 1, scale = 15, device = "png", units = "cm",dpi = "retina")
+
+ggsave(plot = last_plot(), filename = "figure1.pdf", path = "output/images", width = 1.5, height = 1, scale = 15, device = "pdf", units = "cm",dpi = "retina")
+
+marginaleffects::predictions(mkt_just2.2, condition = c("diversityclass"), newdata = datagrid(diversityclass = quantile(paneldata137$diversityclass,probs = c(0.2,0.5,0.8))))
+```
+
+
+```{r table001-RE}
+paneldata137$mobility_profile <-car::recode(
+  paneldata137$mobility_cat_adj,
+  "c('Downward (Any to NEET)',
+    'Downward (H to L)',
+    'Downward (H to M)',
+    'Downward (M to L)') = 'Downward';
+  c('Upward (L to H)',
+    'Upward (L to M)',
+    'Upward (M to H)',
+    'Upward (NEET to Any)') = 'Upward'
+  "
+)
+paneldata137$mobility_profile <- relevel(paneldata137$mobility_profile,ref = "Stable: low")
+mkt_just2   <- plm(market ~ mobility_profile+age+I(age^2)+time,data=paneldata137,weights = weights1, model="random")
+mkt_just2.0 <- plm(market ~ n_total+isei_avg+age+I(age^2),data=paneldata137,weights = weights1, model="within",effect = "twoways")
+mkt_just2.1 <- plm(market ~ diversityclass+age+I(age^2),data=paneldata137,weights = weights1, model="within",effect = "twoways")
+mkt_just2.2 <- plm(market ~ diversityclass+n_total+isei_avg+age+I(age^2),data=paneldata137,weights = weights1, model="within",effect = "twoways")
+mkt_just2.2 <- plm(market ~ diversityclass+I(diversityclass^2)+n_total+isei_avg+age+I(age^2),data=paneldata137,weights = weights1, model="within",effect = "twoways")
+mkt_just2.3 <- plm(market ~ mobility_profile+diversityclass+I(diversityclass^2)+n_total+isei_avg+age+I(age^2)+time,data=paneldata137,weights = weights1, model="random")
+
+# Table 1: Fixed effects regression for market justice preferences and network diversity--------
+market_models_fe <- list(mkt_just2,mkt_just2.0,mkt_just2.1,mkt_just2.2,mkt_just2.3)
+screenreg(market_models_fe,stars = c(0.001, 0.01, 0.05, 0.1),digits = 3)
+custom.coef.map = list(
+                       # "isei1"="Low",
+                       # "isei3"="High",
+                       # "isei99"="NEET",
+  "mobility_profileStable: NEET" = "Stable: NEET (ref.=Stable: Low)",
+  "mobility_profileDownward" = "Downward",
+  "mobility_profileUpward" = "Upward",
+  "mobility_profileStable: middle" = "Stable: Intermediate",
+  "mobility_profileStable: high" = "Stable: High",
+                         "isei_avg"="Network status","n_total"="Network size",                       
+                       "diversityclass" = "Network diversity",
+                       "I(diversityclass^2)" = "Network diversity²",
+                       "age" = "Age",
+                       "I(age^2)" = "Age²")
+htmlreg(
+  market_models_fe,single.row = F,
+  caption.above = T,digits = 3,
+  caption = "Table 1: Fixed effects regression for market justice preferences and network diversity",
+  stars = c(0.001, 0.01, 0.05, 0.1),
+  # groups = list("ISEI (ref.= from Intermediate)" = 1:3
+  #               ),
+  custom.coef.map = custom.coef.map,
+  include.ci = FALSE,
+  omit.coef = "(Intercept)|(time)",
+  custom.gof.rows =  list(
+    "Unit FE" = c("Yes", "Yes","Yes","Yes","Yes"),
+    "Time FE" = c("Yes", "Yes","Yes","Yes","Yes")
+  ),
+  include.rsquared = F,
+  include.adjrs = F,
+  file = "output/tables/table003.html",
+  custom.note = "%stars; Standard errors in parentheses."
+)
+```
+
+
+# 02 Supplementary 
+
+## Descriptive tables
+
+```{r tableA01}
+set1 <-  RColorBrewer::brewer.pal(n = 8, name = "Set1")
+options(ggplot2.discrete.fill = set1)
+options(ggplot2.discrete.colour = set1)
+ggplot2::theme_set(ggplot2::theme_bw())
+ggplot2::theme_update(text=ggplot2::element_text(size=15,  family="serif"))
+options(scipen=999)
+if (!require("pacman")) install.packages("pacman")
+pacman::p_load(dplyr,sjmisc,sjlabelled,haven,vtable)  
+load(file = here::here("input/data/proc/df1_panel.RData"))
+
+paneldata137 <- as.data.frame(paneldata) %>% 
+  filter(time %in% c(1,3,7)) %>% 
+  select(market,
+         entropy_contacts,know_total,
+         isei,isei_avg,n_total,age,sex,-id,-time,isei_c) %>%
+  na.omit()
+
+paneldata137$isei <- ifelse(paneldata137$isei_c ==0,10,paneldata137$isei_c) 
+
+# FE models -------------------------------------------------------------------
+# Network diversity for longitudinal analysis
+pca_fit_v10 <- 
+  psych::principal(r = as.data.frame(paneldata137) %>% 
+                     select("entropy_contacts","know_total"),
+                   nfactors = 1,rotate = "varimax",scores = T,missing = T, 
+                   cor = "cor",weight = paneldata137$weights1)
+paneldata137$diversityclass <- as.numeric(pca_fit_v10$scores)
+paneldata137$sex <- factor(paneldata137$sex,c(1,2),c("Man","Woman"))
+
+names(paneldata137)
+paneldata137 <- paneldata137 %>% select(market,entropy_contacts,know_total,diversityclass,isei,everything(),-isei_c)
+varlab <- 
+c("Market justice preference",
+  "Entropy","Extensivity",
+  "Class-based network diversity",
+  "Occupational Status (ISEI)",
+  "Network status",
+  "Network size",
+  "Age",
+  "Sex"
+  )
+
+sjlabelled::set_label(paneldata137) <- varlab
+
+tabs3 <- 
+st(paneldata137,labels=T,
+   title="Table S3: Descriptive statistics for study variables",
+   out = "kable",
+   # numformat = formatfunc(digits = 1),
+   digits = 2,
+   factor.counts = T,
+   factor.numeric = F,
+   summ = list(
+     c('notNA(x)','mean(x)','sd(x)','min(x)','max(x)'),
+     c('notNA(x)','mean(x)','sd(x)','min(x)','max(x)')
+   ),
+   summ.names = list(
+     c('N','Mean','SD','Min','Max'),
+     c('Count','Percent')   
+     )) %>% 
+    kable_classic(html_font = "sans",full_width = F) 
+
+tabs3
+kableExtra::save_kable(tabs3, here::here("output/tables/tableA01.html"))
+```
+
+```{r tableA02}
+df_occupations <- data.frame(
+  # Status = c(
+  #   rep("Higher status", 4),
+  #   rep("Medium status", 4),
+  #   rep("Lower status", 5)
+  # ),
+  Occupation = c(
+    "Doctor", "Attorney", "University professor", "Manager of a large firm",
+    "Accountant", "Secretary", "Shop assistant", "Preschool teacher",
+    "Waiter", "Car mechanic", "Taxi driver", "Street vendor", "Office cleaner"
+  ),
+  "ISEI08" = c(88, 85, 77, 70, 60, 53, 43, 43, 34, 34, 30, 29, 16)
+  # Min = rep(0, 13),
+  # Max = rep(17, 13),
+  # Mean = c(2.1, 1.5, 1.7, 1.7, 1.7, 2.6, 2.7, 2.0, 1.0, 2.1, 2.3, 2.3, 1.7),
+  # SD = c(3.3, 2.4, 3.3, 3.2, 2.7, 3.6, 3.4, 2.9, 2.3, 2.7, 3.3, 3.8, 3.0)
+)
+
+df_occupations %>% 
+  kable(col.names = c("Occupation","ISEI-08"),
+        caption = "Table S1: occupations included in the position generator" ) %>% 
+  kable_classic(html_font = "sans",full_width = F) %>% 
+  kableExtra::save_kable(file = here::here("output/tables/tableA02.html"))
+```
+
+## Principal component analysis
+
+```{r figureS01}
+library(ggplot2)
+library(patchwork)
+# Calculate summary statistics
+m1 <- mean(paneldata137$know_total, na.rm = TRUE)
+sd1 <- sd(paneldata137$know_total, na.rm = TRUE)
+m2 <- mean(paneldata137$entropy_contacts, na.rm = TRUE)
+sd2 <- sd(paneldata137$entropy_contacts, na.rm = TRUE)
+
+# Plot 1: Network known occupations (variety)
+p1 <- ggplot(paneldata137, aes(x = know_total)) +
+  geom_density(fill = "#497abd", alpha = 0.5) +
+  geom_vline(xintercept = m1, color = "#1c4d7a", linetype = "dashed", linewidth = 0.8) +
+  annotate("text", x = m1, y = 0.02, 
+           label = sprintf("Mean = %.2f\nSD = %.2f", m1, sd1),
+           hjust = -0.1, vjust = 0, size = 4, color = "#1c4d7a") +
+  scale_x_continuous(limits = c(1, 13), breaks = 1:13) +
+  labs(x = "Number known occupations (variety)", y = "Density")
+
+# Plot 2: Entropy of contacts (balance)
+p2 <- ggplot(paneldata137, aes(x = entropy_contacts)) +
+  geom_density(fill = "#c6524a", alpha = 0.5) +
+  geom_vline(xintercept = m2, color = "#7a2b24", linetype = "dashed", linewidth = 0.8) +
+  annotate("text", x = m2, y = 0.02, 
+           label = sprintf("Mean = %.2f\nSD = %.2f", m2, sd2),
+           hjust = -0.1, vjust = 0, size = 4, color = "#7a2b24") +
+  scale_x_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.1)) +
+  labs(x = "Entropy of contacts (balance)", y = "Density")
+
+# Combine plots side by side
+p1 + p2
+
+ggsave(plot = last_plot(), filename = "figureS01.png", path = "output/images", width = 2, height = 1, scale = 15, device = "png", units = "cm",dpi = "retina")
+```
+
+## Between-Within hybrid models
+
+```{r tableME}
+paneldata137$mobility_profile <-car::recode(
+  paneldata137$mobility_cat_adj,
+  "c('Downward (Any to NEET)',
+    'Downward (H to L)',
+    'Downward (H to M)',
+    'Downward (M to L)') = 'Downward';
+  c('Upward (L to H)',
+    'Upward (L to M)',
+    'Upward (M to H)',
+    'Upward (NEET to Any)') = 'Upward'
+  "
+)
+paneldata137$mobility_profile <- relevel(paneldata137$mobility_profile,ref = "Stable: low")
+paneldata137$diversityclass_gm<- MLMusingR::group_mean(paneldata137$diversityclass,grp = paneldata137$id)
+paneldata137$diversityclass_gc<- MLMusingR::group_center(paneldata137$diversityclass,grp = paneldata137$id)
+
+paneldata137$n_total_gm<- MLMusingR::group_mean(paneldata137$n_total,grp = paneldata137$id)
+paneldata137$n_total_gc<- MLMusingR::group_center(paneldata137$n_total,grp = paneldata137$id)
+
+paneldata137$isei_avg_gm<- MLMusingR::group_mean(paneldata137$isei_avg,grp = paneldata137$id)
+paneldata137$isei_avg_gc<- MLMusingR::group_center(paneldata137$isei_avg,grp = paneldata137$id)
+
+mkt_ME0 <- lmer(market ~ mobility_profile+age+I(age^2)+factor(time) +(1|id),data=paneldata137,weights = weights1)
+mkt_ME1 <- lmer(market ~ mobility_profile+n_total+isei_avg+age+I(age^2)+factor(time) +(1|id),data=paneldata137,weights = weights1)
+mkt_ME2 <- lmer(market ~ mobility_profile+diversityclass_gm+diversityclass_gc+age+I(age^2)+factor(time) +(1|id),data=paneldata137,weights = weights1)
+mkt_ME3 <- lmer(market ~ mobility_profile+diversityclass_gm+diversityclass_gc+n_total+isei_avg+age+I(age^2)+factor(time) +(1|id),data=paneldata137,weights = weights1)
+
+# Table 3: Multilevel hybrid regression for market justice preferences, mobility trajectory and network diversity--------
+market_models_fe <- list(mkt_ME0,mkt_ME1,mkt_ME2,mkt_ME3)
+screenreg(market_models_fe,stars = c(0.001, 0.01, 0.05, 0.1),digits = 3)
+custom.coef.map = list(
+  "mobility_profileStable: NEET" = "Stable: NEET (ref.=Stable: Low)",
+  "mobility_profileDownward" = "Downward",
+  "mobility_profileUpward" = "Upward",
+  "mobility_profileStable: middle" = "Stable: Intermediate",
+  "mobility_profileStable: high" = "Stable: High",
+  "isei_avg"="Network status","n_total"="Network size",                       
+  "diversityclass_gm" = "Network diversity (BE)",
+  "diversityclass_gc" = "Network diversity (WE)",
+  "I(diversityclass_gm^2)" = "Network diversity² (BE)",
+  "I(diversityclass_gc^2)" = "Network diversity² (WE)",  
+  "age" = "Age",
+  "I(age^2)" = "Age²"
+  )
+htmlreg(
+  market_models_fe,single.row = F,
+  caption.above = T,digits = 3,
+  caption = "Table S2: Multilevel between-within regression for market justice preferences, mobility trajectory and network diversity",
+  stars = c(0.001, 0.01, 0.05, 0.1),
+  # groups = list("ISEI (ref.= from Intermediate)" = 1:3
+  #               ),
+  custom.coef.map = custom.coef.map,
+  include.ci = FALSE,
+  omit.coef = "(Intercept)|(time)",
+  custom.gof.rows =  list(
+    "Unit FE" = c("Yes", "Yes","Yes","Yes"),
+    "Time FE" = c("Yes", "Yes","Yes","Yes")
+  ),
+  include.loglik = FALSE,include.aic = FALSE,
+  custom.gof.names = c(NA,NA,"Num. Individuals","Var: Group (Intercept)","Var: Residual"),
+  file = "output/tables/table004.html",
+  custom.note = "%stars; Standard errors in parentheses. BE and WE refer to between and within effects respectively"
+)
+
+# Coefplot Multilevel Model------------------------------------------------------
+set1 <-  RColorBrewer::brewer.pal(n = 8, name = "Set1")
+options(ggplot2.discrete.fill = set1)
+options(ggplot2.discrete.colour = set1)
+ggplot2::theme_set(ggplot2::theme_bw())
+ggplot2::theme_update(text=ggplot2::element_text(size=15,  family="serif"))
+
+df_models <- 
+  bind_rows(broom::tidy(mkt_ME3, conf.int = TRUE)) %>% 
+  filter(term %in% c("mobility_profileDownward",
+                     "mobility_profileStable: high",
+                     "mobility_profileStable: middle",
+                     "mobility_profileStable: NEET",
+                     "mobility_profileUpward",
+                     "diversityclass_gm","diversityclass_gc")) 
+
+df_models90 <- 
+  bind_rows(broom::tidy(mkt_ME3, conf.int = TRUE,conf.level = 0.90)) %>% 
+  filter(term %in% c("mobility_profileDownward",
+                     "mobility_profileStable: high",
+                     "mobility_profileStable: middle",
+                     "mobility_profileStable: NEET",
+                     "mobility_profileUpward",
+                     "diversityclass_gm","diversityclass_gc")) 
+
+df_models$conf.low90<- df_models90$conf.low
+df_models$conf.high90<- df_models90$conf.high
+
+df_models$term <- factor(df_models$term,levels = rev(
+  c("mobility_profileStable: NEET",
+    "mobility_profileDownward",
+    "mobility_profileUpward",
+    "mobility_profileStable: middle",
+    "mobility_profileStable: high",
+    "diversityclass_gm","diversityclass_gc")),
+  labels =   rev(c("Stable: NEET (ref.=Stable: Low)",
+    "Downward",
+    "Upward",
+    "Stable: middle",
+    "Stable: high",
+    "Diversity (BE)","Diversity (WE)")))
+
+caption = paste0("*Note*: N = ", nobs(mkt_ME3), ". 95% and 90% CIs. Multilevel hybrid model include Gender, age, network size and network status are included as controls.")
+
+ggplot(df_models, aes(x = estimate, y = term)) + 
+  geom_vline(xintercept = 0, color = "red", size = 1) + 
+  geom_errorbarh(aes(xmin = conf.low, xmax = conf.high), height = 0.1, color = "darkgray", size = 1, position = position_dodge(width = 0.2))+
+  geom_errorbarh(aes(xmin = conf.low90, xmax = conf.high90), height = 0.1, color = "darkblue", size = 1, position = position_dodge(width = 0.2))+ 
+  geom_point(size = 3, position = position_dodge(width = 0.2)) + 
+  labs(title = NULL, subtitle = "market-skeptical ←                                     → market-supportive", x = "Coefficients", caption = caption, y = NULL) + 
+  theme(panel.grid.minor = element_blank(), plot.title = element_text(face = "bold"), legend.title = element_text(face = "bold"), strip.text = element_text(face = "bold"), axis.title = element_text(face = "bold"), axis.title.x = element_text(margin = margin(t = 10), hjust = 0), axis.title.y = element_text(margin = margin(r = 10), hjust = 1), plot.subtitle = element_text(hjust = 0.5), legend.position = "none", axis.text.y = element_markdown(hjust = 1, size = 16), plot.caption = element_markdown(hjust = 1, size = 13))
+
+ggsave(plot = last_plot(), filename = "figureS02.png", path = "output/images/", width = 2, height = 1, units = "cm", scale = 14,dpi = "retina")
+```
+
+## Regression fixed effects by item
+```{r tableS01}
+mkt_educ <- plm(just_educ ~ diversityclass+age+I(age^2)+isei+sex+n_total+isei_avg,data=paneldata137,weights = weights1,model = "within",effect = "twoway")
+mkt_educ1 <- plm(just_educ ~ diversityclass+I(diversityclass^2)+age+I(age^2)+isei+sex+n_total+isei_avg,data=paneldata137,weights = weights1,model = "within",effect = "twoway")
+mkt_salu <- plm(just_salud ~ diversityclass+age+I(age^2)+isei+sex+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoway")
+mkt_salu1 <- plm(just_salud ~ diversityclass+I(diversityclass^2)+age+I(age^2)+isei+sex+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoway")
+mkt_pens <- plm(just_pension ~ diversityclass+age+I(age^2)+isei+sex+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoway")
+mkt_pens1 <- plm(just_pension ~ diversityclass+I(diversityclass^2)+age+I(age^2)+isei+sex+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoway")
+
+services_models_fe <- list(mkt_educ,mkt_educ1,mkt_salu,mkt_salu1,mkt_pens,mkt_pens1)
+screenreg(services_models_fe,stars = c(0.001,0.01,0.05,0.1),digits = 3)
+
+custom.coef.map = list("isei1"="Low",
+                       "isei3"="High",
+                       "isei99"="NEET",
+                       "isei_avg"="Network status","n_total"="Network size",                       
+                       "diversityclass" = "Network diversity",
+                       "I(diversityclass^2)" = "Network diversity²",
+                       "age" = "Age",
+                       "I(age^2)" = "Age²"
+                       )
+htmlreg(
+  services_models_fe,single.row = F,
+  caption.above = T,digits = 3,
+  caption = "Table S1: Fixed effects regression for market justice preferences and network diversity",
+  stars = c(0.001, 0.01, 0.05, 0.1),
+  custom.header = list("Education" =1:2,"Health" =3:4,"Pensions" =5:6),
+  custom.coef.map = custom.coef.map,
+  include.ci = FALSE,
+  omit.coef = "(Intercept)|(time)",
+  custom.gof.rows =  list(
+    "Unit FE" = c("Yes", "Yes","Yes","Yes","Yes","Yes"),
+    "Time FE" = c("Yes", "Yes","Yes","Yes","Yes","Yes")
+  ),
+  include.rsquared = F,
+  include.adjrs = F,
+  file = here::here("output/tables/tableS01.html"),
+  custom.note = "%stars; Standard errors in parentheses."
+)
+```
+
+## RE Regression mobility profiles
+
+```{r tableS02}
+paneldata137$mobility_profile <-car::recode(
+  paneldata137$mobility_cat_adj,
+  "c('Downward (Any to NEET)',
+    'Downward (H to L)',
+    'Downward (H to M)',
+    'Downward (M to L)') = 'Downward';
+  c('Upward (L to H)',
+    'Upward (L to M)',
+    'Upward (M to H)',
+    'Upward (NEET to Any)') = 'Upward'
+  "
+)
+paneldata137$mobility_profile <- relevel(paneldata137$mobility_profile,ref = "Stable: low")
+
+paneldata137$mobility_profile2 <-car::recode(
+  paneldata137$mobility_cat_adj,
+  "c('Downward (Any to NEET)',
+    'Downward (H to L)',
+    'Downward (H to M)',
+    'Downward (M to L)') = 'Downward';
+  c('Upward (L to H)',
+    'Upward (L to M)',
+    'Upward (M to H)',
+    'Upward (NEET to Any)') = 'Upward';
+    else = 'Stable'
+  ")
+paneldata137$mobility_profile2 <- relevel(paneldata137$mobility_profile2,ref = "Stable")
+
+# Mobility trajectories -------------------------------------------------------
+mkt_just_upward <- plm(market ~ diversityclass+age+I(age^2)+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoways", subset = mobility_profile=="Upward")
+mkt_just_downward <- plm(market ~ diversityclass+age+I(age^2)+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoways", subset = mobility_profile=="Downward")
+mkt_just_stnet <- plm(market ~ diversityclass+age+I(age^2)+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoways", subset = mobility_profile=="Stable: NEET")
+mkt_just_stlow <- plm(market ~ diversityclass+age+I(age^2)+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoways", subset = mobility_profile=="Stable: low")
+mkt_just_stmid <- plm(market ~ diversityclass+age+I(age^2)+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoways", subset = mobility_profile=="Stable: middle")
+mkt_just_sthig <- plm(market ~ diversityclass+age+I(age^2)+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoways", subset = mobility_profile=="Stable: high")
+mkt_just_stable <- plm(market ~ diversityclass+age+I(age^2)+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoways", subset = mobility_profile2=="Stable")
+mkt_just_mobi <- plm(market ~ diversityclass*mobility_profile+age+I(age^2)+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoways")
+mkt_just_mobi2 <- plm(market ~ diversityclass*mobility_profile2+age+I(age^2)+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoways")
+
+screenreg(list(upwrd=mkt_just_upward,
+               dowrd=mkt_just_downward,
+               stlow=mkt_just_stlow,
+               stmid=mkt_just_stmid,
+               sthig=mkt_just_sthig,
+               stnet=mkt_just_stnet,
+               stable=mkt_just_stable,
+               full=mkt_just_mobi,
+               full2=mkt_just_mobi2),digits = 3)
+
+custom.coef.map = list("diversityclass" = "Network diversity",
+                       "isei_avg"="Network status","n_total"="Network size",                       
+                       "I(diversityclass^2)" = "Network diversity²",
+                       "age" = "Age",
+                       "I(age^2)" = "Age²",
+  "diversityclass:mobility_profileDownward" = "Diversity × Downward",
+  "diversityclass:mobility_profileUpward" = "Diversity × Upward",
+  "diversityclass:mobility_profile2Downward" = "Diversity × Downward",
+  "diversityclass:mobility_profile2Upward" = "Diversity × Upward",
+  "diversityclass:mobility_profileStable: NEET" = "Diversity × Stable: NEET",
+  "diversityclass:mobility_profileStable: high" = "Diversity × Stable: high",
+  "diversityclass:mobility_profileStable: middle" = "Diversity × Stable: middle"
+)
+
+Mobility_models<- list(Upward=mkt_just_upward,
+                       Downward=mkt_just_downward,
+                       "St. Low"=mkt_just_stlow,
+                       "St. Middle"=mkt_just_stmid,
+                       "St. High"=mkt_just_sthig,
+                       "St. NEET"=mkt_just_stnet,
+                       "Stable"=mkt_just_stable,
+                       "Int."=mkt_just_mobi,
+                       "Int."=mkt_just_mobi2)
+
+htmlreg(
+  Mobility_models,single.row = F,
+  caption.above = T,digits = 3,
+  caption = "Table S2: Fixed effects regression for market justice preferences and network diversity by mobility profiles",
+  stars = c(0.001, 0.01, 0.05, 0.1),
+  custom.coef.map = custom.coef.map,
+  include.ci = FALSE,
+  omit.coef = "(Intercept)|(time)",
+  custom.gof.rows =  list(
+    "Unit FE" = c("Yes", "Yes","Yes","Yes","Yes","Yes","Yes","Yes","Yes"),
+    "Time FE" = c("Yes", "Yes","Yes","Yes","Yes","Yes","Yes","Yes","Yes")
+  ),
+  include.rsquared = F,
+  include.adjrs = F,
+  file = here::here("output/tables/tableS02.html"),
+  custom.note = "%stars; Standard errors in parentheses."
+)
+```
+
+```{r tableS03}
+market_mob_FE<- plm(market~diversityclass+age+I(age^2)+isei+isei_avg+n_total,data=paneldata137,weights = weights1,model = "within",effect = "twoway")
+market_mob_RE1<- plm(market~diversityclass+mobility_profile+age+I(age^2)+isei_avg+n_total+sex+factor(time),data=paneldata137,weights = weights1,model = "random")
+market_mob_RE2<- plm(market~diversityclass+mobility_profile+isei+age+I(age^2)+isei_avg+n_total+sex+factor(time),data=paneldata137,weights = weights1,model = "random")
+market_mob_FE_int<- plm(market~diversityclass*mobility_profile+isei+age+I(age^2)+isei_avg+n_total+sex+factor(time),data=paneldata137,weights = weights1,model = "within",effect = "twoway")
+market_mob_RE_int<- plm(market~diversityclass*mobility_profile+isei+age+I(age^2)+isei_avg+n_total+sex+factor(time),data=paneldata137,weights = weights1,model = "random")
+
+var_labels <- list(
+  diversityclass = "Diversity",
+  "mobility_profileStable: NEET" = "Stable: NEET (ref.=Stable: Low)",
+  "mobility_profileDownward" = "Downward",
+  "mobility_profileStable: high" = "Stable: high",
+  "mobility_profileStable: middle" = "Stable: middle",
+  "mobility_profileUpward" = "Upward",
+  isei1 = "to Low (ref: From Intermed.)",
+  isei3 = "to High",
+  isei99 = "to NEET",
+  "diversityclass:mobility_profileStable: NEET" = "Diversity × Stable: NEET",
+  "diversityclass:mobility_profileDownward" = "Diversity × Downward",
+  "diversityclass:mobility_profileStable: high" = "Diversity × Stable: high",
+  "diversityclass:mobility_profileStable: middle" = "Diversity × Stable: middle",
+  "diversityclass:mobility_profileUpward" = "Diversity × Upward"
+)
+
+screenreg(list(market_mob_FE,market_mob_RE1,market_mob_RE2))
+
+htmlreg(list(market_mob_FE,market_mob_RE1,market_mob_RE2),
+  caption.above = T,
+  caption = "Table S3: Fixed and Random effects regression for market justice preferences and network diversity",
+  stars = c(0.001, 0.01, 0.05, 0.1),
+  custom.coef.map = var_labels,
+  include.ci = FALSE,
+  omit.coef = "(Intercept)|(time)|(age)|(sex)",
+  custom.gof.rows =  list(
+    "Controls" = c("Yes", "Yes", "Yes"),    
+    "Unit FE" = c("Yes", "Yes", "Yes"),
+    "Time FE" = c("Yes", "Yes", "Yes")
+    ),
+  include.rsquared = F,
+  include.adjrs = F,
+  file = here::here("output/tables/tableS03.html"),
+  custom.note = "%stars; Standard errors in parentheses."
+)
+```
+
+```{r tableS04}
+div_we<- plm(diversityclass~isei+age+I(age^2)+sex+factor(time),data=paneldata137,weights = weights1,model = "within")
+div_re<- plm(diversityclass~isei+age+I(age^2)+sex+factor(time),data=paneldata137,weights = weights1,model = "random")
+div_re_1<- plm(diversityclass~age+I(age^2)+sex+mobility_profile+factor(time),data=paneldata137,weights = weights1,model = "random")
+div_re_2<- plm(diversityclass~isei+age+I(age^2)+sex+mobility_profile+factor(time),data=paneldata137,weights = weights1,model = "random")
+
+var_labels <- list(
+  isei1 = "to Low (ref: From Intermediate)",
+  isei3 = "to High",
+  isei99 = "to NEET",
+  "mobility_profileStable: NEET" = "Stable: NEET (ref.=Stable: Low)",
+  "mobility_profileDownward" = "Downward",
+  "mobility_profileStable: high" = "Stable: high",
+  "mobility_profileStable: middle" = "Stable: middle",
+  "mobility_profileUpward" = "Upward"
+  )
+
+screenreg(list(div_we,div_re,div_re_1,div_re_2))
+htmlreg(list(div_we,div_re,div_re_1,div_re_2),
+  caption.above = T,
+  caption = "Table S4: Fixed and Random effects regression for social mobility and network diversity",
+  stars = c(0.001, 0.01, 0.05, 0.1),
+  custom.coef.map = var_labels,
+  include.ci = FALSE,
+  omit.coef = "(Intercept)|(time)|(age)|(sex)",
+  custom.gof.rows =  list(
+    "Controls" = c("Yes", "Yes", "Yes","Yes")
+  #   # "Time FE" = c("Yes", "Yes", "Yes","Yes")
+  ),
+  include.rsquared = F,
+  include.adjrs = F,
+  file = here::here("output/tables/tableS04.html"),
+  custom.note = "%stars; Standard errors in parentheses. "
+)
+```
+
+# 03 For internal use
+
+## Coefplot Table 1
+```{r table001-coefplot}
+# Coef Plot---------------------------------------------------------------------
+pred_div_by_isei <- plot_predictions(mkt_just2.4, condition = list(diversityclass = seq(min(paneldata137$diversityclass), max(paneldata137$diversityclass), by = 0.2), isei = c(1,2,3,99)), draw = F)
+pred_div_by_isei$isei <- car::recode(pred_div_by_isei$isei, "1='Low';2='to Middle';3='to High';99='to NEET'", levels = c("Low","to Middle","to High","to NEET"), as.factor = T)
+pred_div_by_isei$isei <- ordered(pred_div_by_isei$isei, levels = c("Low","to Middle","to High","to NEET"))
+pred_div_by_isei %>% ggplot(aes(y = estimate, x = diversityclass, ymin = conf.low, ymax = conf.high, group = isei, color = isei)) + geom_ribbon(alpha = 0.1, color = "black") + geom_line(size = 1, color = "black") + geom_point(size = 2, color = "black") + scale_x_continuous(limits = c(min(paneldata137$diversityclass), max(paneldata137$diversityclass))) + labs(caption = paste0("*Note*: N = ", nobs(mkt_just2.4), ". 95% CIs."), x = "Network diversity (z-score)", y = "Market justice preferences (z-score)") + facet_grid(~isei) + theme(plot.caption = element_markdown(hjust = 1, size = 13))
+ggsave(plot = last_plot(), filename = "fig_interaction.png", path = "output/images/", width = 3, height = 1, units = "cm", scale = 10)
+
+df_models <- bind_rows(broom::tidy(mkt_just2.3, conf.int = TRUE) %>% mutate(model = "Model 1")) %>% filter(term %in% c("diversityclass","isei_c"))  
+  # add_row(term = "isei_c", estimate = NA, conf.low = NA, conf.high = NA, std.error = NA, model = "Model 1", .before = 1)
+df_models$term <- factor(df_models$term, levels = rev(c("isei_c","diversityclass")), labels = rev(c("**ISEI**","**Net. Diversity**")))
+
+ggplot(df_models, aes(
+  x = estimate,
+  y = term,
+  color = model,
+  group = model
+)) + geom_vline(xintercept = 0,
+                color = "red",
+                size = 1) + geom_errorbarh(
+                  aes(xmin = conf.low, xmax = conf.high),
+                  height = 0.1,
+                  color = "darkgray",
+                  size = 1,
+                  position = position_dodge(width = 0.2)
+                ) + geom_point(size = 3, position = position_dodge(width = 0.2)) + labs(
+                  title = "Socioeconomic status, network diversity and market justice preferences",
+                  subtitle = "market-skeptical ← → market-supportive",
+                  x = "Coefficient",
+                  caption = "*Note*: Two-way fixed effects regression. Age and Age2 included",
+                  y = NULL
+                ) + scale_x_continuous(limits = c(-0.2, 0.1)) + theme(
+                  panel.grid.minor = element_blank(),
+                  plot.title = element_text(face = "bold",size = 13),
+                  legend.title = element_text(face = "bold"),
+                  strip.text = element_text(face = "bold"),
+                  axis.title = element_text(face = "bold"),
+                  axis.title.x = element_text(margin = margin(t = 10), hjust = 0),
+                  axis.title.y = element_text(margin = margin(r = 10), hjust = 1),
+                  plot.subtitle = element_text(hjust = 0.5),
+                  legend.position = "none",
+                  axis.text.y = element_markdown(hjust = 1, size = 16),
+                  plot.caption = element_markdown(hjust = 1, size = 13)
+                )
+
+ggsave(plot = last_plot(), filename = "fig_coefplot.png", path = "presentations/simposioUSACH2025/images", width = 2, height = 2, units = "cm", scale = 9)
+```
+
+
+
+
+## Regression fixed effect by waves
+
+```{r tableX01}
+mjp_1_3 <- plm(market ~ diversityclass+isei+age+I(age^2)+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoways",subset = time %in% c(1,3))
+mjp_3_7 <- plm(market ~ diversityclass+isei+age+I(age^2)+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoways",subset = time %in% c(3,7))
+
+mjed_1_3 <- plm(just_educ ~ diversityclass+isei+age+I(age^2)+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoways",subset = time %in% c(1,3))
+mjed_3_7 <- plm(just_educ ~ diversityclass+isei+age+I(age^2)+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoways",subset = time %in% c(3,7))
+
+mjpe_1_3 <- plm(just_pension ~ diversityclass+isei+age+I(age^2)+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoways",subset = time %in% c(1,3))
+mjpe_3_7 <- plm(just_pension ~ diversityclass+isei+age+I(age^2)+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoways",subset = time %in% c(3,7))
+
+mjsa_1_3 <- plm(just_salud ~ diversityclass+isei+age+I(age^2)+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoways",subset = time %in% c(1,3))
+mjsa_3_7 <- plm(just_salud ~ diversityclass+isei+age+I(age^2)+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoways",subset = time %in% c(3,7))
+
+screenreg(list(mjed_1_3,mjed_3_7,
+               mjsa_1_3,mjsa_3_7,
+               mjpe_1_3,mjpe_3_7,
+               mjp_1_3,mjp_3_7
+               ))
+
+
+htmlreg(list(mjed_1_3,mjed_3_7,
+               mjsa_1_3,mjsa_3_7,
+               mjpe_1_3,mjpe_3_7,
+               mjp_1_3,mjp_3_7
+               ),
+        file = here::here("output/tables/tableX01.html"))
+```
+
+## Regresssion cross-sectional by item
+```{r tableX02}
+# Market justice - cross-sectional analysis ------------------------------------
+# 1) create the network diversity for the cross-sectional analysis
+pca_fit_v10<- 
+  psych::principal(r = df1[,c("entropy_contacts","know_total")],
+                   nfactors = 1,rotate = "varimax",scores = T,missing = T, cor = "cor")
+df1$diversityclass <- as.numeric(pca_fit_v10$scores) 
+mjp_cs <- list(
+  ed_w1=lm(just_educ ~ isei+age+sex+I(age^2)+entropy_contacts,data=df1,weights = ponderador02,subset = ola==1),
+  ed_w3=lm(just_educ ~ isei+age+sex+I(age^2)+entropy_contacts,data=df1,weights = ponderador02,subset = ola==3),
+  ed_w7=lm(just_educ ~ isei+age+sex+I(age^2)+entropy_contacts,data=df1,weights = ponderador02,subset = ola==7),
+  ed_w1=lm(just_educ ~ isei+age+sex+I(age^2)+know_total,data=df1,weights = ponderador02,subset = ola==1),
+  ed_w3=lm(just_educ ~ isei+age+sex+I(age^2)+know_total,data=df1,weights = ponderador02,subset = ola==3),
+  ed_w7=lm(just_educ ~ isei+age+sex+I(age^2)+know_total,data=df1,weights = ponderador02,subset = ola==7),  
+  ed_w1=lm(just_educ ~ isei+age+sex+I(age^2)+diversityclass,data=df1,weights = ponderador02,subset = ola==1),
+  ed_w3=lm(just_educ ~ isei+age+sex+I(age^2)+diversityclass,data=df1,weights = ponderador02,subset = ola==3),
+  ed_w7=lm(just_educ ~ isei+age+sex+I(age^2)+diversityclass,data=df1,weights = ponderador02,subset = ola==7),
+  
+  pe_w1=lm(just_pension ~ entropy_contacts+isei+age+sex+I(age^2),data=df1,weights = ponderador02,subset = ola==1),
+  pe_w3=lm(just_pension ~ entropy_contacts+isei+age+sex+I(age^2),data=df1,weights = ponderador02,subset = ola==3),
+  pe_w7=lm(just_pension ~ entropy_contacts+isei+age+sex+I(age^2),data=df1,weights = ponderador02,subset = ola==7),
+  pe_w1=lm(just_pension ~ know_total+isei+age+sex+I(age^2),data=df1,weights = ponderador02,subset = ola==1),
+  pe_w3=lm(just_pension ~ know_total+isei+age+sex+I(age^2),data=df1,weights = ponderador02,subset = ola==3),
+  pe_w7=lm(just_pension ~ know_total+isei+age+sex+I(age^2),data=df1,weights = ponderador02,subset = ola==7),
+  pe_w1=lm(just_pension ~ diversityclass+isei+age+sex+I(age^2),data=df1,weights = ponderador02,subset = ola==1),
+  pe_w3=lm(just_pension ~ diversityclass+isei+age+sex+I(age^2),data=df1,weights = ponderador02,subset = ola==3),
+  pe_w7=lm(just_pension ~ diversityclass+isei+age+sex+I(age^2),data=df1,weights = ponderador02,subset = ola==7),
+  
+  he_w1=lm(just_salud ~ entropy_contacts+isei+age+sex+I(age^2),data=df1,weights = ponderador02,subset = ola==1),
+  he_w3=lm(just_salud ~ entropy_contacts+isei+age+sex+I(age^2),data=df1,weights = ponderador02,subset = ola==3),
+  he_w7=lm(just_salud ~ entropy_contacts+isei+age+sex+I(age^2),data=df1,weights = ponderador02,subset = ola==7),
+  he_w1=lm(just_salud ~ know_total+isei+age+sex+I(age^2),data=df1,weights = ponderador02,subset = ola==1),
+  he_w3=lm(just_salud ~ know_total+isei+age+sex+I(age^2),data=df1,weights = ponderador02,subset = ola==3),
+  he_w7=lm(just_salud ~ know_total+isei+age+sex+I(age^2),data=df1,weights = ponderador02,subset = ola==7),  
+  he_w1=lm(just_salud ~ diversityclass+isei+age+sex+I(age^2),data=df1,weights = ponderador02,subset = ola==1),
+  he_w3=lm(just_salud ~ diversityclass+isei+age+sex+I(age^2),data=df1,weights = ponderador02,subset = ola==3),
+  he_w7=lm(just_salud ~ diversityclass+isei+age+sex+I(age^2),data=df1,weights = ponderador02,subset = ola==7),
+  
+  mj_w1=lm(just_salud ~ entropy_contacts+isei+age+sex+I(age^2),data=df1,weights = ponderador02,subset = ola==1),
+  mj_w3=lm(just_salud ~ entropy_contacts+isei+age+sex+I(age^2),data=df1,weights = ponderador02,subset = ola==3),
+  mj_w7=lm(just_salud ~ entropy_contacts+isei+age+sex+I(age^2),data=df1,weights = ponderador02,subset = ola==7),
+  mj_w1=lm(just_salud ~ know_total+isei+age+sex+I(age^2),data=df1,weights = ponderador02,subset = ola==1),
+  mj_w3=lm(just_salud ~ know_total+isei+age+sex+I(age^2),data=df1,weights = ponderador02,subset = ola==3),
+  mj_w7=lm(just_salud ~ know_total+isei+age+sex+I(age^2),data=df1,weights = ponderador02,subset = ola==7),  
+  mj_w1=lm(just_salud ~ diversityclass+isei+age+sex+I(age^2),data=df1,weights = ponderador02,subset = ola==1),
+  mj_w3=lm(just_salud ~ diversityclass+isei+age+sex+I(age^2),data=df1,weights = ponderador02,subset = ola==3),
+  mj_w7=lm(just_salud ~ diversityclass+isei+age+sex+I(age^2),data=df1,weights = ponderador02,subset = ola==7)
+)
+screenreg(mjp_cs)
+htmlreg(mjp_cs,std.response = T,show.intercept = F,show.ci = F,
+        caption = "Table X02: Multiple regression market justice preferences, Entropy, Variety and Diversity",caption.above = T, 
+        custom.coef.map = list("entropy_contacts"="Entropy",
+                               "know_total"="Variety",
+                               "diversityclass"="Diversity"
+                               ),
+                  file = here::here("output/tables/tableX02.html"))
+```
+
+## Regression mobility profile, diversity and marke justice (head household)
+```{r tableX03}
+paneldata137$mobility_profile_hh <-car::recode(
+  paneldata137$mobility_cat_adj_hh,
+  "c('Downward (Any to NEET)',
+    'Downward (H to L)',
+    'Downward (H to M)',
+    'Downward (M to L)') = 'Downward';
+  c('Upward (L to H)',
+    'Upward (L to M)',
+    'Upward (M to H)',
+    'Upward (NEET to Any)') = 'Upward'
+  "
+)
+
+paneldata137$mobility_profile_hh <- relevel(paneldata137$mobility_profile_hh,ref = "Stable: low")
+paneldata137$mobility_profile2 <-car::recode(
+  paneldata137$mobility_cat_adj,
+  "c('Downward (Any to NEET)',
+    'Downward (H to L)',
+    'Downward (H to M)',
+    'Downward (M to L)') = 'Downward';
+  c('Upward (L to H)',
+    'Upward (L to M)',
+    'Upward (M to H)',
+    'Upward (NEET to Any)') = 'Upward';
+    else = 'Stable'
+  ")
+paneldata137$mobility_profile2 <- relevel(paneldata137$mobility_profile2,ref = "Stable")
+
+paneldata137$mobility_profile2_hh <-car::recode(
+  paneldata137$mobility_cat_adj_hh,
+  "c('Downward (Any to NEET)',
+    'Downward (H to L)',
+    'Downward (H to M)',
+    'Downward (M to L)') = 'Downward';
+  c('Upward (L to H)',
+    'Upward (L to M)',
+    'Upward (M to H)',
+    'Upward (NEET to Any)') = 'Upward';
+    else = 'Stable'
+  ")
+paneldata137$mobility_profile2_hh <- relevel(paneldata137$mobility_profile2_hh,ref = "Stable")
+mkt_just_upward <- plm(market ~ diversityclass+age+I(age^2)+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoways", subset = mobility_profile_hh=="Upward")
+mkt_just_downward <- plm(market ~ diversityclass+age+I(age^2)+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoways", subset = mobility_profile_hh=="Downward")
+mkt_just_stnet <- plm(market ~ diversityclass+age+I(age^2)+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoways", subset = mobility_profile_hh=="Stable: NEET")
+mkt_just_stlow <- plm(market ~ diversityclass+age+I(age^2)+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoways", subset = mobility_profile_hh=="Stable: low")
+mkt_just_stmid <- plm(market ~ diversityclass+age+I(age^2)+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoways", subset = mobility_profile_hh=="Stable: middle")
+mkt_just_sthig <- plm(market ~ diversityclass+age+I(age^2)+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoways", subset = mobility_profile_hh=="Stable: high")
+mkt_just_stable <- plm(market ~ diversityclass+age+I(age^2)+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoways", subset = mobility_profile2_hh=="Stable")
+mkt_just_mobi <- plm(market ~ diversityclass*mobility_profile_hh+age+I(age^2)+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoways")
+mkt_just_mobi2 <- plm(market ~ diversityclass*mobility_profile2_hh+age+I(age^2)+n_total+isei_avg,data=paneldata137,weights = weights1, model="within",effect = "twoways")
+
+Mobility_models<- list(Upward=mkt_just_upward,
+                       Downward=mkt_just_downward,
+                       "St. Low"=mkt_just_stlow,
+                       "St. Middle"=mkt_just_stmid,
+                       "St. High"=mkt_just_sthig,
+                       "St. NEET"=mkt_just_stnet,
+                       "Stable"=mkt_just_stable,
+                       "Int."=mkt_just_mobi,
+                       "Int."=mkt_just_mobi2)
+
+custom.coef.map = list("diversityclass" = "Network diversity",
+                       "isei_avg"="Network status","n_total"="Network size",                       
+                       "I(diversityclass^2)" = "Network diversity²",
+                       "age" = "Age",
+                       "I(age^2)" = "Age²",
+  "diversityclass:mobility_profile_hhDownward" = "Diversity × Downward",
+  "diversityclass:mobility_profile_hhUpward" = "Diversity × Upward",
+  "diversityclass:mobility_profile2_hhDownward" = "Diversity × Downward",
+  "diversityclass:mobility_profile2_hhUpward" = "Diversity × Upward",
+  "diversityclass:mobility_profile_hhStable: NEET" = "Diversity × Stable: NEET",
+  "diversityclass:mobility_profile_hhStable: high" = "Diversity × Stable: high",
+  "diversityclass:mobility_profile_hhStable: middle" = "Diversity × Stable: middle"
+)
+
+htmlreg(
+  Mobility_models,single.row = F,
+  caption.above = T,digits = 3,
+  caption = "Table X3: Fixed effects regression for market justice preferences and network diversity by mobility profiles (head household)",
+  stars = c(0.001, 0.01, 0.05, 0.1),
+  custom.coef.map = custom.coef.map,
+  include.ci = FALSE,
+  omit.coef = "(Intercept)|(time)",
+  custom.gof.rows =  list(
+    "Unit FE" = c("Yes", "Yes","Yes","Yes","Yes","Yes","Yes","Yes","Yes"),
+    "Time FE" = c("Yes", "Yes","Yes","Yes","Yes","Yes","Yes","Yes","Yes")
+  ),
+  include.rsquared = F,
+  include.adjrs = F,
+  file = here::here("output/tables/tableX03.html"),
+  custom.note = "%stars; Standard errors in parentheses."
+)
+
+diversity_values <- seq(min(paneldata137$diversityclass),
+                        max(paneldata137$diversityclass), by = 0.1)
+int_diversity <- mkt_just_mobi
+df_pred1 <- marginaleffects::predictions(mkt_just_sthig, condition = c("diversityclass"), newdata = datagrid(diversityclass = diversity_values))
+
+df_pred1 %>% ggplot(aes(
+  y = estimate,
+  x = diversityclass,
+  ymin = conf.low,
+  ymax = conf.high
+)) + geom_ribbon(alpha = 0.1, color = "black") + geom_line(size = 1, color = "black") + geom_point(size = 2, color = "black") + scale_y_continuous(limits = c(1.5, 3)) + scale_x_continuous(limits = c(
+  min(paneldata137$diversityclass),
+  max(paneldata137$diversityclass)
+)) + labs(
+  caption = paste0("*Note*: N = ", nobs(int_diversity), ". 95% CIs. Model 3."),
+  x = "Network diversity (z-score)",
+  y = "Market justice preferences"
+) + theme(plot.caption = element_markdown(hjust = 1, size = 13),
+          legend.position = "none")
+```
+
+
+## Regression using ISEI score as numeric (neet=10)
+
+```{r table0X04}
+mkt_just1 <- plm(market ~ diversityclass+n_total+isei_avg+isei_c+age+I(age^2)+neet,data=paneldata137,weights = weights1, model="within",effect = "twoways")
+mkt_just2 <- plm(market ~ diversityclass+I(diversityclass^2)+isei_c+age+I(age^2)+n_total+isei_avg +neet,data=paneldata137,weights = weights1, model="within",effect = "twoways")
+
+mkt_just3 <- plm(market ~ diversityclass+n_total+isei_avg+isei_d+age+I(age^2)+neet,data=paneldata137,weights = weights1, model="within",effect = "twoways")
+mkt_just4 <- plm(market ~ diversityclass+I(diversityclass^2)+isei_d+age+I(age^2)+n_total+isei_avg +neet,data=paneldata137,weights = weights1, model="within",effect = "twoways")
+
+mkt_just5 <- plm(market ~ diversityclass+isei_d+age+I(age^2)+n_total+isei_avg +neet,data=paneldata137,weights = weights1, model="within",effect = "twoways",subset = neet==0)
+mkt_just6 <- plm(market ~ diversityclass+I(diversityclass^2)+isei_d+age+I(age^2)+n_total+isei_avg +neet,data=paneldata137,weights = weights1, model="within",effect = "twoways",subset = neet==0)
+
+market_models_fe <- list(mkt_just1,mkt_just2,mkt_just3,mkt_just4,mkt_just5,mkt_just6)
+htmlreg(market_models_fe,stars = c(0.001, 0.01, 0.05, 0.1),digits = 3,
+                caption = "Table X04: FE regression market justice preferences, ISEI and Diversity",caption.above = T, 
+                  custom.coef.map = list(isei_c='ISEI',
+                                         isei_d='ISEI',
+                                         isei_avg="Network status",
+                                         n_total="Network size",
+                                         "diversityclass"="Network Diversity",
+                                         "I(diversityclass^2)"="Network Diversity2",
+                                         neet='NEET (ref=Employed)'
+                               ),
+            custom.note = "%stars; <br>Standard errors in parentheses.<br> 
+        Those out of labor market are assigned as 10 in the ISEI scores<br> 
+        Model 3 to 6 ISEI correspond to Deciles.<br>
+        Models 5 to 6 exclude NEET",
+          file = here::here("output/tables/tableX04.html"))
+```
+
+
+```{r tableA02}
+# Table SX: Mobility Profiles -------------------------------------------------
+dftabmobility <- 
+frq(paneldata137$mobility_cat_adj,show.na = F) %>% 
+  as.data.frame() %>%
+  mutate(val2 = car::recode(val,
+  "c('Downward (Any to NEET)',
+    'Downward (H to L)',
+    'Downward (H to M)',
+    'Downward (M to L)') = 'Downward';
+  c('Upward (L to H)',
+    'Upward (L to M)',
+    'Upward (M to H)',
+    'Upward (NEET to Any)') = 'Upward'
+  ")) %>% 
+  select(val,val2,frq,raw.prc) %>% 
+  left_join(
+    frq(paneldata137$mobility_profile,show.na = F) %>% 
+      as.data.frame() %>% 
+      select(val2=val,frq2=frq,raw.prc2=raw.prc), by = "val2"
+  ) %>% 
+  select(val,frq,raw.prc,val2,frq2,raw.prc2) 
+  
+dftabmobility %>% 
+  kable(col.names = c("Mobility","Freq.","%","Mobility","Freq.","%"),
+        caption = "Table S2:Occupational socioeconomic status and intragenerational social mobility trajectories" ) %>% 
+  kable_classic(html_font = "sans",full_width = F) %>% 
+  collapse_rows(columns = 3:6)
+```
+
+
+## Analysis time-trends
+
+```{r}
+paneldata$wave <- factor(paneldata$ola,levels = c(1,2,3,4,5,6,7),labels = c(2016,2017,2018,2019,2021,2022,2023))
+paneldata137 <- paneldata %>% filter(time %in% c(1,3,7)) %>% select(id,time,wave,market,market_fs,just_educ,just_pension,just_salud,diversityclassv10,isei,isei_avg,n_total,mobility_cat_adj,age,sex,weights1,isei_c,n_obs) %>% na.omit() %>% group_by(id) %>% mutate(n_obs=n()) %>% filter(n_obs>=1)
+
+
+dfreg$wave <- factor(dfreg$ola,levels = c(1,2,3,4,5,6,7),labels = c(2016,2017,2018,2019,2021,2022,2023))
+table(dfreg$wave,dfreg$ola)
+
+pred_market_full<- plot_predictions(lmer(market~wave+(1|idencuesta),data=dfreg),condition = "wave",draw = F) %>% mutate(outcome="Market")
+pred_educ_full<- plot_predictions(lmer(just_educ~wave+(1|idencuesta),data=dfreg),condition = "wave",draw = F) %>% mutate(outcome="Education")
+pred_pension_full<- plot_predictions(lmer(just_pension~wave+(1|idencuesta),data=dfreg),condition = "wave",draw =F) %>% mutate(outcome="Pensions")
+pred_salud_full<- plot_predictions(lmer(just_salud~wave+(1|idencuesta),data=dfreg),condition = "wave",draw =F)%>% mutate(outcome="Health")
+
+bind_rows(pred_market_full,pred_educ_full,pred_pension_full,pred_salud_full) %>% 
+  add_row(.before = 1,wave="2020*") %>% 
+  add_row(.before = 1,wave="2021") %>% 
+  ggplot(aes(y=estimate,x=wave,ymin = conf.low, ymax = conf.high,group=outcome,color= outcome,shape = outcome)) +
+  geom_point()+
+  geom_line() +
+  geom_errorbar(width=0.1) +
+  scale_y_continuous(limits = c(1,2.5)) +
+  scale_color_manual( values = c(
+      "Market" = "purple",    
+      "Education" = "orangered3",
+      "Pensions" = "royalblue2",
+      "Health" = "seagreen3"
+      ),breaks = c("Education", "Pensions","Health","Market")) +
+  scale_shape_manual(values = c(
+    "Education" = 16,  # filled circle
+    "Pensions" = 17,   # filled triangle
+    "Health" = 15,      # filled square (used but hidden in legend)
+    "Market" = 1      # filled square (used but hidden in legend)    
+  ),breaks = c("Education", "Pensions","Health","Market")) +
+  theme(legend.position = "bottom")
+  
+ggsave(
+  plot = last_plot(),
+  filename = "figureSX.png",
+  path = "output/images",
+  width = 2,
+  height = 1.5,
+  scale = 15,
+  device = "png",
+  units = "cm"
+)
+
+
+pred_market_full<- plot_predictions(lmer(market~wave+(1|id),data=paneldata),condition = "wave",draw = F) %>% mutate(outcome="Market")
+pred_educ_full<- plot_predictions(lmer(just_educ~wave+(1|id),data=paneldata),condition = "wave",draw = F) %>% mutate(outcome="Education")
+pred_pension_full<- plot_predictions(lmer(just_pension~wave+(1|id),data=paneldata),condition = "wave",draw =F) %>% mutate(outcome="Pensions")
+pred_salud_full<- plot_predictions(lmer(just_salud~wave+(1|id),data=paneldata),condition = "wave",draw =F)%>% mutate(outcome="Health")
+
+bind_rows(pred_market_full,pred_educ_full,pred_pension_full,pred_salud_full) %>% 
+  add_row(.before = 1,wave="2017") %>%
+  add_row(.before = 1,wave="2019") %>%
+  add_row(.before = 1,wave="2020*") %>%
+  add_row(.before = 1,wave="2021") %>%
+  add_row(.before = 1,wave="2022") %>%
+  ggplot(aes(y=estimate,x=wave,ymin = conf.low, ymax = conf.high,group=outcome,color= outcome)) +
+  geom_point()+
+  geom_line() +
+  geom_errorbar(width=0.1) +
+  scale_y_continuous(limits = c(1,2.5)) +
+  scale_color_manual( values = c(
+      "Market" = "purple",    
+      "Education" = "orangered3",
+      "Pensions" = "royalblue2",
+      "Health" = "seagreen3"
+      ),breaks = c("Education", "Pensions","Health","Market")) +
+  scale_shape_manual(values = c(
+    "Education" = 16,  # filled circle
+    "Pensions" = 17,   # filled triangle
+    "Health" = 15,      # filled square (used but hidden in legend)
+    "Market" = 1      # filled square (used but hidden in legend)    
+  ),breaks = c("Education", "Pensions","Health","Market")) +
+  theme(legend.position = "bottom")
+
+ggsave(
+  plot = last_plot(),
+  filename = "figureSXX.png",
+  path = "output/images",
+  width = 2,
+  height = 1.5,
+  scale = 15,
+  device = "png",
+  units = "cm"
+)  
+
+df1$wave <- factor(df1$ola,levels = c(1,2,3,4,5,6,7),labels = c(2016,2017,2018,2019,2021,2022,2023))
+
+lmer(diversityclass~wave+(1|idencuesta),data=dfreg)
+lmer(diversityclass~wave+(1|id),data=df1)
+
+pred_diversity_full<- plot_predictions(lmer(diversityclass~wave+(1|idencuesta),data=dfreg,subset = wave %in% c(2016,2018,2021,2023) & muestra ==1),condition = "wave",draw = F) %>% mutate(outcome="Diversity (Original)")
+pred_diversity_sample<- plot_predictions(lmer(diversityclass~wave+(1|id),data=df1),condition = "wave",draw = F) %>% mutate(outcome="Diversity (Sample)")
+
+bind_rows(pred_diversity_full,pred_diversity_sample) %>% 
+  add_row(.before = 1,wave="2017") %>%
+  add_row(.before = 1,wave="2019") %>%
+  add_row(.before = 1,wave="2020*") %>%
+  # add_row(.before = 1,wave="2021") %>%
+  add_row(.before = 1,wave="2022") %>%
+  ggplot(aes(y=estimate,x=wave,ymin = conf.low, ymax = conf.high,group=outcome,color= outcome)) +
+  geom_point()+
+  geom_line() +
+  geom_errorbar(width=0.1) +
+  scale_y_continuous(limits = c(-1.122,1.6)) +
+  scale_color_manual(values = c(
+      "Diversity (Sample)" = "orangered3",
+      "Diversity (Original)" = "royalblue2"
+      ),breaks = c("Diversity (Original)", "Diversity (Sample)")) +
+  theme(legend.position = "bottom")
+
+ggsave(
+  plot = last_plot(),
+  filename = "figureSXXX.png",
+  path = "output/images",
+  width = 2,
+  height = 1.5,
+  scale = 15,
+  device = "png",
+  units = "cm"
+)  
+
+pred_size_full<- plot_predictions(lmer(n_total~wave+(1|idencuesta),data=dfreg,subset = wave %in% c(2016,2018,2021,2023) & muestra ==1),condition = "wave",draw = F) %>% mutate(outcome="Size (Original)")
+pred_size_sample<- plot_predictions(lmer(n_total~wave+(1|id),data=df1),condition = "wave",draw = F) %>% mutate(outcome="Size (Sample)")
+
+bind_rows(pred_size_full,pred_size_sample) %>% 
+  add_row(.before = 1,wave="2017") %>%
+  add_row(.before = 1,wave="2019") %>%
+  add_row(.before = 1,wave="2020*") %>%
+  # add_row(.before = 1,wave="2021") %>%
+  add_row(.before = 1,wave="2022") %>%
+  ggplot(aes(y=estimate,x=wave,ymin = conf.low, ymax = conf.high,group=outcome,color= outcome)) +
+  geom_point()+
+  geom_line() +
+  geom_errorbar(width=0.1) +
+  scale_y_continuous(limits = c(14,50)) +
+  scale_color_manual(values = c(
+      "Size (Sample)" = "orangered3",
+      "Size (Original)" = "royalblue2"
+      ),breaks = c("Size (Original)", "Size (Sample)")) +
+  theme(legend.position = "bottom")
+
+ggsave(
+  plot = last_plot(),
+  filename = "figureSXXXX.png",
+  path = "output/images",
+  width = 2,
+  height = 1.5,
+  scale = 15,
+  device = "png",
+  units = "cm"
+)  
+```
+
+
+# For slides
+
+```{r}
+pacman::p_load(dplyr, tidyr, purrr, sjmisc, lme4, plm, panelr, estimatr, ordinal, 
+               marginaleffects, MLMusingR, correlation, 
+               ggplot2, ggExtra, ggalluvial, ggtext, sjPlot, broom, 
+               texreg, knitr, kableExtra)
+load(file = here::here("input/data/proc/analytic_panel_listwise.RData"));paneldata137 <- paneldata 
+
+paneldata137 <- paneldata137 %>% group_by(id) %>% mutate(n_obs=n())
+
+# standardize predictors--------------------------------------------------------
+paneldata137$isei_avg <- as.numeric(scale(paneldata137$isei_avg))
+paneldata137$n_total <- as.numeric(scale(paneldata137$n_total))
+paneldata137$isei <- factor(paneldata137$isei,levels = c(1,2,3,99))
+paneldata137$isei <- relevel(paneldata137$isei,ref = 2)
+paneldata137$age <- paneldata137$age 
+paneldata137$neet <- ifelse(paneldata137$isei==99,1,0)
+# If lab status is NEET, then ISEI =10
+paneldata137$isei_c <- ifelse(paneldata137$isei_c ==0,10,paneldata137$isei_c) 
+paneldata137$isco03_neet <- factor(paneldata137$isco03_neet)
+
+# Network diversity for longitudinal analysis
+pca_fit_v10 <- 
+  psych::principal(r = as.data.frame(paneldata137) %>% 
+                     select("entropy_contacts","know_total"),
+                   nfactors = 1,rotate = "varimax",scores = T,missing = T, 
+                   cor = "cor",weight = paneldata137$weights1)
+paneldata137$diversityclass <- as.numeric(pca_fit_v10$scores)
+
+df1 <- as.data.frame(paneldata137)
+
+psych::alpha(df1 %>% filter(time==1) %>%  select(just_educ,just_salud,just_pension)) #.82
+psych::alpha(df1 %>% filter(time==3) %>%  select(just_educ,just_salud,just_pension)) #.86
+psych::alpha(df1 %>% filter(time==5) %>%  select(just_educ,just_salud,just_pension)) #.79
+psych::alpha(df1 %>% filter(time==7) %>%  select(just_educ,just_salud,just_pension)) #.83
+
+labels<- sjlabelled::get_labels(df1[,c("just_pension","just_salud","just_educ")])
+
+df1 %>% select("just_pension","just_salud","just_educ") %>% 
+  sjlabelled::set_label(label = sjlabelled::get_label(df1[,c("just_pension","just_salud","just_educ")])) %>% 
+  sjlabelled::set_labels(labels = labels) %>% 
+  sjPlot::plot_stackfrq(show.total = F,wrap.legend.labels = 10,wrap.labels = 20,axis.labels = c("pensions ..."," health care ...","education for their children ..."),) + 
+  labs(title = "It is fair that people with higher incomes have better [service] than people with lower income") +
+  theme(legend.position = "bottom")
+
+ggsave(plot = last_plot(), filename = "figureP1.png", path = "output/images", width = 2, height = 1.2, scale = 15, device = "png", units = "cm")
+```
+
+```{r}
+diversity_mob_RE<- lm(diversityclass~ factor(time),data=paneldata137,weights = weights1)
+plot_predictions(diversity_mob_RE,condition = "time") + labs(y="Network diversity (z-score)",x=NULL) + scale_x_discrete(labels=c("Time 1","Time 2","Time 3"))
+
+ggsave(plot = last_plot(), filename = "figureP2.png", path = "output/images", width = 1, height = 1, scale = 15, device = "png", units = "cm")
+```
+

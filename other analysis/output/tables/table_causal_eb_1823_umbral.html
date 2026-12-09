@@ -1,0 +1,121 @@
+<table>
+<caption>Red de origen 2018 segun el umbral de mayoria (personas).</caption>
+ <thead>
+  <tr>
+   <th style="text-align:left;"> Umbral </th>
+   <th style="text-align:right;"> baja </th>
+   <th style="text-align:right;"> media </th>
+   <th style="text-align:right;"> alta </th>
+   <th style="text-align:right;"> heterogenea </th>
+  </tr>
+ </thead>
+<tbody>
+  <tr>
+   <td style="text-align:left;"> 0.4 </td>
+   <td style="text-align:right;"> 648 </td>
+   <td style="text-align:right;"> 518 </td>
+   <td style="text-align:right;"> 196 </td>
+   <td style="text-align:right;"> 155 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> 0.5 </td>
+   <td style="text-align:right;"> 428 </td>
+   <td style="text-align:right;"> 558 </td>
+   <td style="text-align:right;"> 190 </td>
+   <td style="text-align:right;"> 341 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> 0.6 </td>
+   <td style="text-align:right;"> 247 </td>
+   <td style="text-align:right;"> 675 </td>
+   <td style="text-align:right;"> 224 </td>
+   <td style="text-align:right;"> 371 </td>
+  </tr>
+</tbody>
+</table>
+<table>
+<caption>Robustez: ATT del destino 2023 dado el origen 2018 segun el umbral de mayoria para clasificar la red (entropy balancing doblemente robusto).</caption>
+ <thead>
+  <tr>
+   <th style="text-align:left;"> contraste </th>
+   <th style="text-align:left;"> Umbral 40% </th>
+   <th style="text-align:left;"> Umbral 50% </th>
+   <th style="text-align:left;"> Umbral 60% </th>
+  </tr>
+ </thead>
+<tbody>
+  <tr>
+   <td style="text-align:left;"> baja → media </td>
+   <td style="text-align:left;"> 0.08 (0.14) [162/357] </td>
+   <td style="text-align:left;"> 0.12 (0.17) [125/214] </td>
+   <td style="text-align:left;"> 0.20 (0.22) [101/90] </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> baja → alta </td>
+   <td style="text-align:left;"> 0.43 (0.29) [43/357] </td>
+   <td style="text-align:left;"> -0.56 (0.37) [14/214] </td>
+   <td style="text-align:left;"> sin balance [6/90] </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> baja → heterogenea </td>
+   <td style="text-align:left;"> 0.49* (0.20) [86/357] </td>
+   <td style="text-align:left;"> 0.41+ (0.22) [75/214] </td>
+   <td style="text-align:left;"> 0.11 (0.31) [48/90] </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> media → baja </td>
+   <td style="text-align:left;"> -0.06 (0.15) [175/241] </td>
+   <td style="text-align:left;"> -0.16 (0.16) [138/261] </td>
+   <td style="text-align:left;"> -0.07 (0.18) [108/351] </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> media → alta </td>
+   <td style="text-align:left;"> 0.23 (0.23) [54/241] </td>
+   <td style="text-align:left;"> 0.15 (0.25) [47/261] </td>
+   <td style="text-align:left;"> 0.13 (0.22) [68/351] </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> media → heterogenea </td>
+   <td style="text-align:left;"> -0.16 (0.23) [48/241] </td>
+   <td style="text-align:left;"> 0.12 (0.16) [112/261] </td>
+   <td style="text-align:left;"> 0.23 (0.14) [148/351] </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> alta → baja </td>
+   <td style="text-align:left;"> -0.23 (0.29) [33/107] </td>
+   <td style="text-align:left;"> -0.41 (0.37) [23/90] </td>
+   <td style="text-align:left;"> sin balance [13/105] </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> alta → media </td>
+   <td style="text-align:left;"> 0.03 (0.21) [30/107] </td>
+   <td style="text-align:left;"> -0.58* (0.28) [29/90] </td>
+   <td style="text-align:left;"> -0.32 (0.24) [43/105] </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> alta → heterogenea </td>
+   <td style="text-align:left;"> -0.44 (0.29) [26/107] </td>
+   <td style="text-align:left;"> -0.79** (0.29) [48/90] </td>
+   <td style="text-align:left;"> -0.50* (0.25) [63/105] </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> heterogenea → baja </td>
+   <td style="text-align:left;"> sin balance [46/31] </td>
+   <td style="text-align:left;"> -0.51+ (0.29) [56/130] </td>
+   <td style="text-align:left;"> -0.43 (0.39) [25/157] </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> heterogenea → media </td>
+   <td style="text-align:left;"> -1.20* (0.59) [43/31] </td>
+   <td style="text-align:left;"> -0.16 (0.20) [96/130] </td>
+   <td style="text-align:left;"> -0.25 (0.21) [111/157] </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> heterogenea → alta </td>
+   <td style="text-align:left;"> -0.46 (0.42) [30/31] </td>
+   <td style="text-align:left;"> -0.02 (0.21) [59/130] </td>
+   <td style="text-align:left;"> -0.10 (0.16) [78/157] </td>
+  </tr>
+</tbody>
+</table>
+<p><small>Coef. (EE robustos HC1) [N tratados / N estables]. + p<0,1; * p<0,05; ** p<0,01; *** p<0,001. Red dominante si la clase mayor supera el umbral y la segunda no; el resto de las reglas y las covariables no cambian. 'Sin balance': SMD > 0,1 tras ponderar. Umbral 50% = especificacion principal. ELSOC, muestra original, N = 1517 .</small></p>

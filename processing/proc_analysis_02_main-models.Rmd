@@ -1,0 +1,659 @@
+---
+title: "Analysis 02 - Main models (Tables 1-2, Figures 2-4; multilevel tables S4-S6)"
+date: "`r format(Sys.time(), '%A %d %B %Y %X')`"
+output: 
+  html_document: 
+    toc: yes
+    code_folding: hide
+    toc_float: 
+      collapsed: true
+      smooth_scroll: false
+      number_sections: true
+editor_options: 
+  chunk_output_type: console
+---
+
+<!-- Reads analytic_panel_*.RData (via util_analysis-sample.R); writes output/tables/table_1.html, table_2.html, table000S1-3.html, output/images/figure_2-4.png -->
+
+
+```{r setup-sample}
+# Paper analytic sample and network-diversity index (shared by main-text scripts)
+source(here::here("processing/util_analysis-sample.R"), local = knitr::knit_global())
+```
+
+## 2. MODELS: Regression fixed, random and multilevel
+
+```{r table0001-0002}
+# paneldata137$diversityclass<- scale(paneldata137$diversitynml)
+paneldata137$mobility_profile <-car::recode(
+  paneldata137$mobility_cat_adj_isco3,
+  "c('Downward (Any to NEET)',
+    'Downward (H to L)',
+    'Downward (H to M)',
+    'Downward (M to L)') = 'Downward';
+  c('Upward (L to H)',
+    'Upward (L to M)',
+    'Upward (M to H)',
+    'Upward (NEET to Any)') = 'Upward'
+  "
+);paneldata137$mobility_profile <- relevel(paneldata137$mobility_profile,ref = "Stable: low")
+
+paneldata137$market1 <- as.numeric(scale(paneldata137$market))
+paneldata137$diversityclass_gm<- ave(paneldata137$diversityclass, paneldata137$id, FUN = mean)
+paneldata137$isei_gm<- ave(paneldata137$isei_c, paneldata137$id, FUN = mean)
+paneldata137$partner_gm<- ave(paneldata137$partner, paneldata137$id, FUN = mean)
+paneldata137$diversityclass_gc<- paneldata137$diversityclass - paneldata137$diversityclass_gm
+paneldata137$time<- factor(paneldata137$time)
+
+fe_1 <- # outcome scale in sd
+  plm(market1~diversityclass+time+partner,data=paneldata137,weights = weights1,model = "within")
+
+fe_2 <- # outcome orignal scale
+  plm(market~diversityclass+time+partner,data=paneldata137,weights = weights1,model = "within")
+
+re_1<- 
+  plm(market1~diversityclass+mobility_profile+age+sex+time+parenteducw1+migrationw1+partner+partner_gm+diversityclass_gm, data=paneldata137,
+      weights = weights1,model = "random",random.method = "walhus")
+
+re_1b<- 
+  plm(market1~diversityclass*mobility_profile+age+sex+time+parenteducw1+migrationw1+partner+partner_gm+diversityclass_gm, data=paneldata137,
+      weights = weights1,model = "random",random.method = "walhus")
+
+
+phtest(fe_1, re_1)
+
+hlm_1 <- 
+  lme4::lmer(market1 ~ diversityclass_gc+mobility_profile+diversityclass_gm+sex+age+parenteducw1+migrationw1+partner+partner_gm+time+(1|id),
+             data = paneldata137,weights = weights1)
+hlm_2 <- 
+  lme4::lmer(market1 ~ diversityclass_gc*mobility_profile+diversityclass_gm+sex+age+parenteducw1+migrationw1+partner+partner_gm+time+(1|id),
+             data = paneldata137,weights = weights1)
+
+hlm_3 <- 
+  lme4::lmer(market1 ~ diversityclass_gc+mobility_profile+diversityclass_gm+sex+age+parenteducw1+migrationw1+partner+partner_gm+time+(diversityclass_gc|id),
+             data = paneldata137,weights = weights1)
+
+hlm_4 <- 
+  lme4::lmer(market1 ~ diversityclass_gc+mobility_profile+diversityclass_gm+sex+age+parenteducw1+migrationw1+partner+partner_gm+time+(diversityclass_gc|id),
+             data = paneldata137,weights = NULL)
+
+hlm_5 <- 
+  lme4::lmer(market1 ~ diversityclass_gc*mobility_profile+diversityclass_gm+sex+age+parenteducw1+migrationw1+partner+partner_gm+time+(diversityclass_gc|id),
+             data = paneldata137,weights = NULL)
+
+
+screenreg(list(hlm_1,hlm_3,hlm_4,hlm_5))
+
+anova(hlm_1,hlm_3)
+
+var_labels <- list(
+  diversityclass = "Network Diversity",
+  diversityclass_gc = "Network Diversity",
+  n_total = "Network Size",  
+  # "mobility_profileStable: NEET" = "Stable: NEET (ref.=Stable: Low)",
+  "mobility_profileStable: high" = "Stable: high (ref.=St.Low)",
+  "mobility_profileStable: middle" = "Stable: middle",
+  "mobility_profileDownward" = "Downward",
+  "mobility_profileUpward" = "Upward",
+  "`mobility_profileStable: NEET`" = "Stable: NEET (ref.=Stable: Low)",
+  "`mobility_profileStable: high`" = "Stable: high",
+  "`mobility_profileStable: middle`" = "Stable: middle",
+  "`mobility_profileDownward`" = "Downward",
+  "`mobility_profileUpward`" = "Upward",
+  "diversityclass:mobility_profileStable: NEET" = "Diversity × Stable: NEET",
+  "diversityclass:mobility_profileStable: high" = "Diversity × Stable: high",
+  "diversityclass:mobility_profileStable: middle" = "Diversity × Stable: middle",  
+  "diversityclass:mobility_profileDownward" = "Diversity × Downward",
+  "diversityclass:mobility_profileUpward" = "Diversity × Upward",
+  # "diversityclass_gc:mobility_profileStable: NEET" = "Diversity × Stable: NEET",
+  "diversityclass_gc:mobility_profileStable: high" = "Diversity × Stable: high",
+  "diversityclass_gc:mobility_profileStable: middle" = "Diversity × Stable: middle",  
+  "diversityclass_gc:mobility_profileDownward" = "Diversity × Downward",
+  "diversityclass_gc:mobility_profileUpward" = "Diversity × Upward",
+  "`diversityclass:mobility_profileStable: NEET`" = "Diversity × Stable: NEET",
+  "`diversityclass:mobility_profileStable: high`" = "Diversity × Stable: high",
+  "`diversityclass:mobility_profileStable: middle`" = "Diversity × Stable: middle",  
+  "`diversityclass:mobility_profileDownward`" = "Diversity × Downward",
+  "`diversityclass:mobility_profileUpward`" = "Diversity × Upward",
+  # age="Age",
+  # sex="Female (ref.=Male)",
+  # "parenteducw1Primary Education" = "Primary (ref.=no education)",  
+  # "parenteducw1High school Education" = "Secondary",
+  # "parenteducw1Technical Education" = "Technical",
+  #  "parenteducw1Universitary and postgraduate Education" = "Universitary",
+  #  "parenteducw1No information" = "No information",
+  # "`parenteducw1Primary Education`" = "Primary (ref.=no education)",
+  # "`parenteducw1High school Education`" = "Secondary",
+  # "`parenteducw1Technical Education`" = "Technical",
+  # "`parenteducw1Universitary and postgraduate Education`" = "Universitary",
+  # "`parenteducw1No information`" = "No information",  
+  # "migrationw11" = "Migrant (ref.= Chilean)",
+  # partner="Has partner (ref.=No)",
+  # isei_c="Occ. status (ISEI)",  
+  time2="2018 (Ref.=2016)",
+  time3="2023",  
+  # 'as.numeric(time)'="Time (linear)",  
+  # "diversityclass_gm" = "Diversity (CM)",
+  # "partner_gm" = "Has partner (CM)",  
+  "(Intercept)"="Constant"
+)
+
+screenreg(list(fe_1,re_1,hlm_1,hlm_1),digits = 3,single.row = T,
+          # custom.coef.map = var_labels
+          )
+
+
+screenreg(list(hlm_2),digits = 3,single.row = T,
+          # custom.coef.map = var_labels
+          )
+
+###############################################################################.
+# Table: FE and RE --------------------------------------------------------- ##.
+###############################################################################.
+
+paper2_models_FE_RE<- list(fe_1,re_1);save(paper2_models_FE_RE,file = here::here("output/tables/paper2_models_FE_RE.rds"))
+
+htmlreg(list(fe_1,re_1),digits = 3,single.row = T,
+  caption.above = T,
+  caption = "Table: Fixed- and random-effects regression models regression for market justice preferences and network diversity",
+  stars = c(0.001, 0.01, 0.05, 0.1),symbol = "†",
+  custom.model.names = c("FE","RE"),
+  custom.coef.map = var_labels,
+  include.ci = FALSE,
+  omit.coef = "(Intercept)|(time)|(age)|(sex)",
+  custom.gof.rows =  list(
+    "Controls" = c("Yes", "Yes")
+    ),
+  include.rsquared = T,
+  include.adjrs = F,
+  include.nclusts=F,
+  include.loglik = FALSE,include.aic = FALSE,
+  custom.gof.names = c(NA,"Observations","Var(res)","Var(ind)"),
+  # reorder.gof = c(1,2,3,4,5,6,7,8,9,10),
+  file = here::here("output/tables/table_1.html"),
+  custom.note = "%stars; .<br> Standard errors in parentheses (clustered standard errors at the individual level).<br>FE = fixed-effects; RE = random-effects. The dependent variable is standardized (z-score).<br> Estimations are weighted.")
+
+###############################################################################.
+# Table: Multilevel Models with cross-level interaction--------------------- ##.
+###############################################################################.
+htmlreg(hlm_2,digits = 3,single.row = T,
+  caption.above = T,
+  caption = "Table: Multilevel regression models regression for market justice preferences and network diversity",
+  stars = c(0.001, 0.01, 0.05, 0.1),
+  custom.model.names = c("HLM"),
+  custom.coef.map = var_labels,
+  include.ci = FALSE,
+  omit.coef = "(Intercept)|(time)|(age)|(sex)",
+  custom.gof.rows =  list(
+    "Controls" = c("Yes")
+    ),
+  include.rsquared = F,
+  include.adjrs = F,
+  include.nclusts=F,
+  include.loglik = FALSE,include.aic = FALSE,
+  custom.gof.names = c("BIC","Observations","Individuals","Var(cluster)","Var(res)"),
+  # reorder.gof = c(1,2,3,4,5,6,7,8,9,10),
+  file = here::here("output/tables/table_2.html"),
+  custom.note = "%stars; <br>Standard errors in parentheses (clustered standard errors at the individual level).<br>HLM = Hierarchical linear model.  <br>Restricted Maximum Likelihood (REML). <br>The dependent variable is standardized (z-score). Estimations are weighted.")
+
+# list(
+#   plm(diversityclass~mobility_profile+age+sex+migrationw1+partner+time, data=paneldata137,
+#       weights = weights1,model = "random",random.method = "walhus"),  
+#   plm(diversityclass~mobility_profile+age+sex+migrationw1+partner+time+isei_c, data=paneldata137,
+#       weights = weights1,model = "random",random.method = "walhus"),
+#   lme4::lmer(diversityclass ~ diversityclass+mobility_profile+sex+age+migrationw1+partner+time+(1|id),
+#              data = paneldata137,weights = weights1),
+#   lme4::lmer(diversityclass ~ diversityclass+mobility_profile+sex+age+migrationw1+partner+time+isei_c+(1|id),
+#              data = paneldata137,weights = weights1)  
+#   ) %>% stargazer::stargazer(type = "text",digits = 2)
+# 
+# 
+# list(
+# lme4::lmer(market1 ~ diversityclass_gc*mobility_profile+diversityclass_gc+sex+age+parenteducw1+migrationw1+partner+partner_gm+time+(diversityclass_gc|id),
+#              data = paneldata137,weights = NULL),  
+# lme4::lmer(market1 ~ diversityclass_gc*mobility_profile+diversityclass_gc+sex+age+parenteducw1+migrationw1+partner+partner_gm+time+(diversityclass_gc|id),
+#              data = paneldata137,weights = weights1),
+# lme4::lmer(market1 ~ diversityclass_gc*mobility_profile+diversityclass_gc+sex+age+parenteducw1+migrationw1+partner+partner_gm+time+(diversityclass_gc|id),
+#              data = paneldata137,weights = NULL,subset = n_obs==3),
+# lme4::lmer(market1 ~ diversityclass_gc*mobility_profile+diversityclass_gc+sex+age+parenteducw1+migrationw1+partner+partner_gm+time+(diversityclass_gc|id),
+#              data = paneldata137,weights = weights1,subset = n_obs==3)
+# ) %>% 
+#   screenreg()
+```
+
+```{r tableS01}
+paneldata137$n_total_gm<- MLMusingR::group_mean(paneldata137$n_total,grp = paneldata137$id)
+paneldata137$n_total_gc<- paneldata137$n_total-paneldata137$n_total_gm
+paneldata137$time<- factor(paneldata137$time)
+paneldata137$mobility_profile <-car::recode(
+  paneldata137$mobility_cat_adj_isco3,
+  "c('Downward (Any to NEET)',
+    'Downward (H to L)',
+    'Downward (H to M)',
+    'Downward (M to L)') = 'Downward';
+  c('Upward (L to H)',
+    'Upward (L to M)',
+    'Upward (M to H)',
+    'Upward (NEET to Any)') = 'Upward'
+  "
+);paneldata137$mobility_profile <- relevel(paneldata137$mobility_profile,ref = "Stable: low")
+
+
+fe1_nw<- 
+  plm(market1~diversityclass+time+partner,data=paneldata137,weights = weights1,model = "within")
+
+re1_nw<- 
+  plm(market1~diversityclass+mobility_profile+age+sex+time+parenteducw1+migrationw1+partner+partner_gm+diversityclass_gm, data=paneldata137,
+      weights = weights1,model = "random",random.method = "walhus")
+
+fe2_nw<- 
+  plm(market1~diversityclass+time+partner,data=paneldata137,weights = NULL,model = "within")
+
+re2_nw<- 
+  plm(market1~diversityclass+mobility_profile+age+sex+time+parenteducw1+migrationw1+partner+partner_gm+diversityclass_gm, data=paneldata137,
+      weights = NULL,model = "random",random.method = "walhus")
+hlm1_nw <- 
+  lme4::lmer(market1 ~ diversityclass_gc*mobility_profile+diversityclass_gm+sex+age+parenteducw1+migrationw1+partner+partner_gm+time+(1|id),
+             data = paneldata137,weights = weights1)
+hlm2_nw <- 
+  lme4::lmer(market1 ~ diversityclass_gc*mobility_profile+diversityclass_gm+sex+age+parenteducw1+migrationw1+partner+partner_gm+time+(1|id),
+             data = paneldata137,weights = NULL)
+
+hlm3_nw <- 
+  lme4::lmer(market1 ~ diversityclass_gc*mobility_profile+diversityclass_gm+sex+age+parenteducw1+migrationw1+partner+partner_gm+time+(diversityclass_gc|id),
+             data = paneldata137,weights = NULL)
+
+var_labels <- list(
+  diversityclass = "Network Diversity",
+  diversityclass_gc = "Network Diversity",
+  n_total = "Network Size",  
+  "mobility_profileStable: NEET" = "Stable: NEET (ref.=Stable: Low)",
+  "mobility_profileStable: high" = "Stable: high",
+  "mobility_profileStable: middle" = "Stable: middle",
+  "mobility_profileDownward" = "Downward",
+  "mobility_profileUpward" = "Upward",
+  "`mobility_profileStable: NEET`" = "Stable: NEET (ref.=Stable: Low)",
+  "`mobility_profileStable: high`" = "Stable: high",
+  "`mobility_profileStable: middle`" = "Stable: middle",
+  "`mobility_profileDownward`" = "Downward",
+  "`mobility_profileUpward`" = "Upward",
+  "diversityclass:mobility_profileStable: NEET" = "Diversity × Stable: NEET",
+  "diversityclass:mobility_profileStable: high" = "Diversity × Stable: high",
+  "diversityclass:mobility_profileStable: middle" = "Diversity × Stable: middle",  
+  "diversityclass:mobility_profileDownward" = "Diversity × Downward",
+  "diversityclass:mobility_profileUpward" = "Diversity × Upward",
+  "diversityclass_gc:mobility_profileStable: NEET" = "Diversity × Stable: NEET",
+  "diversityclass_gc:mobility_profileStable: high" = "Diversity × Stable: high",
+  "diversityclass_gc:mobility_profileStable: middle" = "Diversity × Stable: middle",  
+  "diversityclass_gc:mobility_profileDownward" = "Diversity × Downward",
+  "diversityclass_gc:mobility_profileUpward" = "Diversity × Upward",
+  "`diversityclass:mobility_profileStable: NEET`" = "Diversity × Stable: NEET",
+  "`diversityclass:mobility_profileStable: high`" = "Diversity × Stable: high",
+  "`diversityclass:mobility_profileStable: middle`" = "Diversity × Stable: middle",  
+  "`diversityclass:mobility_profileDownward`" = "Diversity × Downward",
+  "`diversityclass:mobility_profileUpward`" = "Diversity × Upward",
+  age="Age",
+  sex="Female (ref.=Male)",
+  partner="Has partner (ref.=No)",
+  "parenteducw1Primary Education" = "Primary (ref.=no education)",  
+  "parenteducw1High school Education" = "Secondary",
+  "parenteducw1Technical Education" = "Technical",
+   "parenteducw1Universitary and postgraduate Education" = "Universitary",
+   "parenteducw1No information" = "No information",
+  "`parenteducw1Primary Education`" = "Primary (ref.=no education)",
+  "`parenteducw1High school Education`" = "Secondary",
+  "`parenteducw1Technical Education`" = "Technical",
+  "`parenteducw1Universitary and postgraduate Education`" = "Universitary",
+  "`parenteducw1No information`" = "No information",  
+  "migrationw11" = "Migrant (ref.= Chilean)",
+  time2="2018 (Ref.=2016)",
+  time3="2023",  
+  "diversityclass_gm" = "Diversity (CM)",
+  "partner_gm" = "Partner (CM)",
+  "(Intercept)"="Constant"
+)
+
+screenreg(list(fe1_nw,re1_nw,hlm1_nw),digits = 3,
+          custom.coef.map = var_labels
+          )
+
+###############################################################################.
+# Table: FE and RE --------------------------------------------------------- ##.
+###############################################################################.
+htmlreg(list(fe1_nw,re1_nw,fe2_nw,re2_nw),digits = 3,single.row = T,
+  caption.above = T,
+  caption = "Table: Fixed- and random-effects regression models regression for market justice preferences and network diversity",
+  stars = c(0.001, 0.01, 0.05, 0.1),symbol = "†",
+  custom.model.names = c("FE","RE","FE","RE"),
+  custom.coef.map = var_labels,
+  include.ci = FALSE,custom.header =list("Weighted"=1:2,"Unweighted"=3:4),
+  omit.coef = "(Intercept)|(time)|(age)|(sex)",
+  custom.gof.rows =  list(
+    "Controls" = c("Yes", "Yes","Yes","Yes")
+    ),
+  include.rsquared = T,
+  include.adjrs = F,
+  include.nclusts=F,
+  include.loglik = FALSE,include.aic = FALSE,
+  custom.gof.names = c(NA,"Observations","Var(res)","Var(ind)"),
+  # reorder.gof = c(1,2,3,4,5,6,7,8,9,10),
+  file = here::here("output/tables/table000S1.html"),
+  custom.note = "%stars; .<br> Standard errors in parentheses (clustered standard errors at the individual level).<br>FE = fixed-effects; RE = random-effects. The dependent variable is standardized (z-score).")
+
+###############################################################################.
+# Table: Multilevel Models with cross-level interaction--------------------- ##.
+###############################################################################.
+htmlreg(list(hlm1_nw,hlm2_nw),digits = 3,single.row = T,
+  caption.above = T,
+  caption = "Table: Multilevel regression models regression for market justice preferences and network diversity",
+  stars = c(0.001, 0.01, 0.05, 0.1),
+  custom.model.names = c("HLM","HLM"),
+  custom.coef.map = var_labels,
+  include.ci = FALSE,custom.header = list("Weighted"=1,"Unweighted"=2),
+  omit.coef = "(Intercept)|(time)|(age)|(sex)",
+  custom.gof.rows =  list(
+    "Controls" = c("Yes","Yes")
+    ),
+  include.rsquared = F,
+  include.adjrs = F,
+  include.nclusts=F,
+  include.loglik = FALSE,include.aic = FALSE,
+  custom.gof.names = c("BIC","Observations","Individuals","Var(cluster)","Var(res)"),
+  # reorder.gof = c(1,2,3,4,5,6,7,8,9,10),
+  file = here::here("output/tables/table000S2.html"),
+  custom.note = "%stars; <br>Standard errors in parentheses (clustered standard errors at the individual level).<br>HLM = Hierarchical linear model.  <br>Restricted Maximum Likelihood (REML). <br>The dependent variable is standardized (z-score).")
+```
+
+```{r}
+paneldata137$mobility_profile <-car::recode(
+  paneldata137$mobility_cat_adj_isco3,
+  "c('Downward (Any to NEET)',
+    'Downward (H to L)',
+    'Downward (H to M)',
+    'Downward (M to L)') = 'Downward';
+  c('Upward (L to H)',
+    'Upward (L to M)',
+    'Upward (M to H)',
+    'Upward (NEET to Any)') = 'Upward'
+  "
+);paneldata137$mobility_profile <- relevel(paneldata137$mobility_profile,ref = "Stable: low")
+
+
+hlm1_nw <- 
+  lme4::lmer(market1 ~ diversityclass_gc*mobility_profile+diversityclass_gm+sex+age+parenteducw1+migrationw1+partner+partner_gm+time+(1|id),
+             data = paneldata137,weights = weights1)
+
+paneldata137$mobility_profile <-car::recode(
+  paneldata137$mobility_cat_adj_isco3b,
+  "c('Downward (Any to NEET)',
+    'Downward (H to L)',
+    'Downward (H to M)',
+    'Downward (M to L)') = 'Downward';
+  c('Upward (L to H)',
+    'Upward (L to M)',
+    'Upward (M to H)',
+    'Upward (NEET to Any)') = 'Upward'
+  "
+);paneldata137$mobility_profile <- relevel(paneldata137$mobility_profile,ref = "Stable: low")
+
+
+hlm2_nw <- 
+  lme4::lmer(market1 ~ diversityclass_gc*mobility_profile+diversityclass_gm+sex+age+parenteducw1+migrationw1+partner+partner_gm+time+(1|id),
+             data = paneldata137,weights = weights1)
+
+paneldata137$mobility_profile <-car::recode(
+  paneldata137$mobility_cat_adj_isco3c,
+  "c('Downward (Any to NEET)',
+    'Downward (H to L)',
+    'Downward (H to M)',
+    'Downward (M to L)') = 'Downward';
+  c('Upward (L to H)',
+    'Upward (L to M)',
+    'Upward (M to H)',
+    'Upward (NEET to Any)') = 'Upward'
+  "
+);paneldata137$mobility_profile <- relevel(paneldata137$mobility_profile,ref = "Stable: low")
+
+
+hlm3_nw <- 
+  lme4::lmer(market1 ~ diversityclass_gc*mobility_profile+diversityclass_gm+sex+age+parenteducw1+migrationw1+partner+partner_gm+time+(1|id),
+             data = paneldata137,weights = weights1)
+
+
+paneldata137$mobility_profile <-car::recode(
+  paneldata137$mobility_cat_adj_isco3d,
+  "c('Downward (Any to NEET)',
+    'Downward (H to L)',
+    'Downward (H to M)',
+    'Downward (M to L)') = 'Downward';
+  c('Upward (L to H)',
+    'Upward (L to M)',
+    'Upward (M to H)',
+    'Upward (NEET to Any)') = 'Upward'
+  "
+);paneldata137$mobility_profile <- relevel(paneldata137$mobility_profile,ref = "Stable: low")
+
+hlm4_nw <- 
+  lme4::lmer(market1 ~ diversityclass_gc*mobility_profile+diversityclass_gm+sex+age+parenteducw1+migrationw1+partner+partner_gm+time+(1|id),
+             data = paneldata137,weights = weights1)
+
+###############################################################################.
+# Table: Multilevel Models with cross-level interaction--------------------- ##.
+###############################################################################.
+htmlreg(list(hlm1_nw,hlm2_nw,hlm3_nw,hlm4_nw),digits = 3,single.row = T,
+  caption.above = T,
+  caption = "Table: Multilevel regression models regression for market justice preferences and network diversity",
+  stars = c(0.001, 0.01, 0.05, 0.1),
+  custom.model.names = c("HLM","HLM","HLM","HLM"),
+  custom.coef.map = var_labels,
+  include.ci = FALSE,custom.header = list("Moblity A"=1,"Moblity B"=2,"Moblity C"=3,"Moblity D"=4),
+  omit.coef = "(Intercept)|(time)|(age)|(sex)",
+  custom.gof.rows =  list(
+    "Controls" = c("Yes","Yes","Yes","Yes")
+    ),
+  include.rsquared = F,
+  include.adjrs = F,
+  include.nclusts=F,
+  include.loglik = FALSE,include.aic = FALSE,
+  custom.gof.names = c("BIC","Observations","Individuals","Var(cluster)","Var(res)"),
+  # reorder.gof = c(1,2,3,4,5,6,7,8,9,10),
+  file = here::here("output/tables/table000S3.html"),
+  custom.note = "%stars; <br>Standard errors in parentheses (clustered standard errors at the individual level).<br>HLM = Hierarchical linear model.  <br>Restricted Maximum Likelihood (REML). <br>The dependent variable is standardized (z-score).")
+
+```
+
+
+```{r figure002-predicted}
+set1 <-  RColorBrewer::brewer.pal(n = 8, name = "Set1")
+options(ggplot2.discrete.fill = set1)
+options(ggplot2.discrete.colour = set1)
+ggplot2::theme_set(ggplot2::theme_bw())
+ggplot2::theme_update(text=ggplot2::element_text(size=15,  family="serif"))
+# Predicted means --------------------------------------------------------------.
+diversity_values <- seq(min(paneldata137$diversityclass), max(paneldata137$diversityclass), by = 0.1)
+
+int_diversity <- fe_1
+df_pred1 <- marginaleffects::predictions(int_diversity, condition = c("diversityclass"), newdata = datagrid(diversityclass = diversity_values))
+
+
+percentiles<-
+marginaleffects::predictions(int_diversity, condition = c("diversityclass"),
+                             newdata = datagrid(diversityclass = quantile(paneldata137$diversityclass,probs = c(0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1)))) %>% as.data.frame()
+percentiles$percentiles <-seq(10,100,10) 
+percentiles %>% select(market=estimate,conf.low,conf.high,diversityclass,percentiles)
+
+marginaleffects::predictions(fe_2, condition = c("diversityclass"),
+                             newdata = datagrid(diversityclass = quantile(paneldata137$diversityclass,probs = c(0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1)))) %>% as.data.frame() %>% mutate(percentiles=seq(10,100,10)) %>% select(market=estimate,conf.low,conf.high,diversityclass,percentiles)
+
+
+plot_fig1 <-
+  df_pred1 %>% ggplot(aes(
+    y = estimate,
+    x = diversityclass,
+    ymin = conf.low,
+    ymax = conf.high
+  )) + geom_ribbon(alpha = 0.1, color = "black") + geom_line(size = 1, color = "black") + geom_point(size = 2, color = "black") + 
+  
+  scale_y_continuous(limits = c(-0.5, 0.5)) +
+  # scale_x_continuous(limits = c(min(paneldata137$diversityclass),max(paneldata137$diversityclass))) + 
+  labs(
+    caption = paste0(
+      "*Note*: N = ",
+      nobs(int_diversity),
+      ". 95% CIs. Based on fixed-effects model"
+    ),
+    x = "Network diversity (z-score)",
+    y = "Market justice preferences"
+  ) + theme(plot.caption = element_markdown(hjust = 1, size = 13),
+            legend.position = "none")
+plot_fig1
+
+ggsave(plot = last_plot(), filename = "figure_2.png", path = here::here("output/images"), width = 1.5, height = 1, scale = 15, device = "png", units = "cm",dpi = "retina")
+# ggsave(plot = last_plot(), filename = "figure2.pdf", path = here::here("output/images"), width = 1.5, height = 1, scale = 15, device = "pdf", units = "cm",dpi = "retina")
+```
+
+```{r figure002-AME}
+library(dplyr)
+library(ggplot2)
+library(scales)
+library(forcats)
+
+plot_df <- 
+  plot_slopes(hlm_2, variables = "diversityclass_gc", condition = c("mobility_profile"),draw = F) %>%
+  select(mobility_profile,estimate,conf.high,conf.low,p.value) %>%
+  mutate(
+    # nice label: "−0.142 (p = 0.008)" with 3 decimals
+    est_str = number(estimate, accuracy = 0.001, big.mark = "", decimal.mark = "."),
+    p_str   = case_when(
+      p.value < 0.001 ~ "<0.001",
+      TRUE            ~ number(p.value, accuracy = 0.001, big.mark = "", decimal.mark = ".")
+    ),
+    lab = paste0(est_str, " (p = ", p_str, ")"),
+    mobility_profile = factor(mobility_profile,levels = c("Stable: NEET","Stable: low","Stable: middle","Downward","Upward","Stable: high"))
+  )
+
+ggplot(plot_df, aes(x = mobility_profile, y = estimate,label=lab)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_pointrange(
+    aes(ymin = conf.low, ymax = conf.high),
+    size = 0.6, fatten = 2, color = "black"
+  ) +
+  # place labels slightly to the right of the CI upper bound
+  geom_text(
+    nudge_y = -0.01,
+    nudge_x = 0.2,
+    hjust = 0, size = 3.4, family = "serif"
+  ) +
+  coord_flip(clip = "off") +
+  labs(x = NULL, y = "AME", 
+       caption = paste0(
+      "*Note*: N = ",
+      nobs(hlm_2),
+      ". 95% CIs. Based on hierarchical linear model (HLM)"
+    )) +
+  # theme_minimal(base_family = "serif") +
+  theme(
+    plot.caption = element_markdown(hjust = 1, size = 13),
+    panel.grid.minor = element_blank()
+  )
+
+ggsave(plot = last_plot(), filename = "figure_3.png", path = here::here("output/images"), width = 1, height = 1, scale = 15, device = "png", units = "cm",dpi = "retina")
+```
+
+```{r figure004-predicted}
+# pred_div_WE <- 
+#   predictions(m3, condition = c("diversityclass_gc","mobility_profile"),
+#               newdata = datagrid(diversityclass_gc = 
+#                                    seq(min(paneldata137$diversityclass_gc),
+#                                        max(paneldata137$diversityclass_gc),
+#                                        by= 0.5),
+#                                  mobility_profile = levels(paneldata137$mobility_profile)
+#                                  ))
+pred_div_WE <- 
+  predictions(hlm_2, condition = c("diversityclass_gc","mobility_profile"),
+              newdata = datagrid(diversityclass_gc = quantile(paneldata137$diversityclass,probs = c(0.1,0.5,0.9)),
+                                 mobility_profile = levels(paneldata137$mobility_profile)
+                                 )
+              )
+pred_div_WE$diversityclass_gc<- factor(pred_div_WE$diversityclass_gc,labels = c("P10","P50","P90"))
+
+
+pred_div_WE %>%as.data.frame() %>%  select(market=estimate,conf.low,conf.high,mobility_profile,diversityclass_gc) %>% arrange(mobility_profile)
+
+pred_div_WE %>% 
+  filter(mobility_profile != "Stable: NEET") %>%
+  # filter(mobility_profile != "Stable: middle") %>%
+  ggplot(aes(y =estimate,x=diversityclass_gc, fill=mobility_profile, color=mobility_profile,ymin=conf.low, ymax=conf.high,group=mobility_profile)) +
+  geom_hline(yintercept = 0,linetype=3,color="red")+  
+  geom_errorbar(alpha=1,size=1,linetype="solid",color="black",width=0.1)+
+  scale_color_manual(values = c(
+  "#000000",  # Stable: low
+  "#4D4D4D",  # Downward
+  "#7F7F7F",  # Stable: high
+  "#B3B3B3",  # Stable: middle
+  "#E6E6E6"   # Upward
+  )) +
+  geom_line(size=0.75,color="black",linetype=2) +
+  geom_point(size=3,color="black") +
+  facet_grid(~factor(mobility_profile))+
+  facet_grid(~factor(mobility_profile,
+                     levels=c("Stable: NEET","Stable: low","Downward","Stable: middle","Upward","Stable: high")))+
+  # scale_y_continuous(limits = c(-0.7,0.7),n.breaks = 10)+
+  # scale_y_continuous(limits = c(-1,1))+
+  scale_x_discrete()+
+  labs(caption = paste0("Note: N (observations) = ",nobs(hlm_2),"; N (Individuals) = ",lme4::ngrps(hlm_2),". Predictive estimates with 95% confidence intervals.\nEstimates based on multilevel model. Stable NEET omited for visualization purposes."),
+       x="Network diversity",y="Market justice preferences",
+       # title = "Mobility trajectories × network diversity."
+       ) +
+  theme(legend.position = "none", legend.title = element_blank())
+
+ggsave(plot = last_plot(),filename = "figure_4.png",device = "tiff",
+       path = here::here("output/images"),width = 3,height = 1,units = "cm",scale = 10,dpi = 500)
+```
+
+
+### Mechanisms
+
+```{r mecanismos}
+pacman::p_load(dplyr, tidyr, purrr, sjmisc, lme4, plm, panelr, estimatr, ordinal, 
+               marginaleffects, MLMusingR, correlation, 
+               ggplot2, ggExtra, ggalluvial, ggtext, sjPlot, broom, 
+               texreg, knitr, kableExtra)
+load(file = here::here("input/data/proc/analytic_panel_listwise.RData"));paneldata137 <- paneldata
+load(file = here::here("input/data/proc/analytic_panel_na.RData")); paneldata <- df1 
+paneldata <- paneldata %>% filter(ola %in% c(1,3,5,7))
+# Network diversity for longitudinal analysis
+pca_fit_v10 <- 
+  psych::principal(r = as.data.frame(paneldata) %>% 
+                     select("entropy_contacts","know_total","crossclass"),
+                   nfactors = 1,rotate = "varimax",scores = T,missing = T, 
+                   cor = "cor",weight = paneldata$weights1)
+paneldata$diversityclass <- as.numeric(pca_fit_v10$scores)
+
+mecanism<- 
+list(
+# opind=plm(mtdu~diversityclass+sex,data=paneldata,weights = weights1,model = "within",effect = "twoway"),
+# opstru=plm(mfam~diversityclass+sex,data=paneldata,weights = weights1,model = "within",effect = "twoway"),
+concerns=plm(perineq~diversityclass+sex+factor(time)+partner,data=paneldata,weights = weights1,model = "within",effect = "individual"),
+gapperc=plm(percgaplog~diversityclass+sex+factor(time)+partner,data=paneldata,weights = weights1,model = "within",effect = "individual"),
+effort=plm(effort~diversityclass+sex+factor(time)+partner,data=paneldata,weights = weights1,model = "within",effect = "individual"),
+talent=plm(talent~diversityclass+sex+factor(time)+partner,data=paneldata,weights = weights1,model = "within",effect = "individual"),
+# merit=plm(merit~diversityclass+sex,data=paneldata,weights = weights1,model = "within",effect = "twoway"),
+market=plm(market~diversityclass+sex+factor(time)+partner,data=paneldata,weights = weights1,model = "within",effect = "individual"),
+market=plm(market~diversityclass+perineq+sex+factor(time)+partner,data=paneldata,weights = weights1,model = "within",effect = "individual"),
+market=plm(market~diversityclass+perineq+percgaplog+factor(time)+partner,data=paneldata,weights = weights1,model = "within",effect = "individual")
+)
+screenreg(mecanism,digits = 3)
+
+
+salaries<- 
+list(
+perobr=plm(log(percobr)~num_high+num_middle+num_low+isei_c+sex+factor(time)+partner,data=paneldata,weights = weights1,model = "within",effect = "individual"),
+percger=plm(log(percger)~num_high+num_middle+num_low+isei_c+sex+factor(time)+partner,data=paneldata,weights = weights1,model = "within",effect = "individual"),
+percgap=plm(log(percgap)~num_high+num_middle+num_low+isei_c+sex+factor(time)+partner,data=paneldata,weights = weights1,model = "within",effect = "individual"),
+percgap=plm(log(percgap)~diversityclass+isei_c+sex+factor(time)+partner,data=paneldata,weights = weights1,model = "within",effect = "individual")
+)
+screenreg(salaries,digits = 3)
+
+```
+

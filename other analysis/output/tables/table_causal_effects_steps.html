@@ -1,0 +1,35 @@
+<table>
+<caption>Analisis complementario: efecto del paso de un nivel hacia red media (destino especifico), ATT frente a mantener la red de origen. ELSOC 2016-2023.</caption>
+ <thead>
+  <tr>
+   <th style="text-align:left;"> Contraste </th>
+   <th style="text-align:left;"> N tratados / estables </th>
+   <th style="text-align:left;"> Bruto </th>
+   <th style="text-align:left;"> MCO ajustado </th>
+   <th style="text-align:left;"> IPW doblemente robusto </th>
+   <th style="text-align:left;"> Entropy balancing doblemente robusto </th>
+   <th style="text-align:left;"> E-value EB (punto / IC) </th>
+  </tr>
+ </thead>
+<tbody>
+  <tr>
+   <td style="text-align:left;"> baja -&gt; media vs. baja estable </td>
+   <td style="text-align:left;"> 135 / 231 </td>
+   <td style="text-align:left;"> 0.41** (0.15) </td>
+   <td style="text-align:left;"> 0.42** (0.16) </td>
+   <td style="text-align:left;"> 0.41** (0.16) </td>
+   <td style="text-align:left;"> 0.41** (0.16) </td>
+   <td style="text-align:left;"> 1.86 / 1.31 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> alta -&gt; media vs. alta estable </td>
+   <td style="text-align:left;"> 49 / 100 </td>
+   <td style="text-align:left;"> -1.02*** (0.20) </td>
+   <td style="text-align:left;"> -0.99*** (0.25) </td>
+   <td style="text-align:left;"> -1.18*** (0.30) </td>
+   <td style="text-align:left;"> -1.13*** (0.27) </td>
+   <td style="text-align:left;"> 3.59 / 2.32 </td>
+  </tr>
+</tbody>
+</table>
+<p><small>Coeficientes con EE agrupados por comuna. + p<0,1; * p<0,05; ** p<0,01; *** p<0,001. IPW: logit binario destino media vs. estable, pesos ATT recortados en p99; entropy balancing: WeightIt, method = 'ebal', estimand = 'ATT'. Ambos con covariables en la regresion (doblemente robusto). Origen baja: solo clase Oesch baja o NEET (soporte comun).</small></p>

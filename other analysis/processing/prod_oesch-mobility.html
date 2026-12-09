@@ -1,0 +1,2760 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.8.24">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="Julio César Iturra-Sanhueza">
+<meta name="dcterms.date" content="2026-11-25">
+
+<title>Oesch class scheme and vertical / horizontal mobility trajectories in ELSOC</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="prod_oesch-mobility_files/libs/clipboard/clipboard.min.js"></script>
+<script src="prod_oesch-mobility_files/libs/quarto-html/quarto.js" type="module"></script>
+<script src="prod_oesch-mobility_files/libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="prod_oesch-mobility_files/libs/quarto-html/axe/axe-check.js" type="module"></script>
+<script src="prod_oesch-mobility_files/libs/quarto-html/popper.min.js"></script>
+<script src="prod_oesch-mobility_files/libs/quarto-html/tippy.umd.min.js"></script>
+<script src="prod_oesch-mobility_files/libs/quarto-html/anchor.min.js"></script>
+<link href="prod_oesch-mobility_files/libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="prod_oesch-mobility_files/libs/quarto-html/quarto-syntax-highlighting-dc55a5b9e770e841cd82e46aadbfb9b0.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="prod_oesch-mobility_files/libs/bootstrap/bootstrap.min.js"></script>
+<link href="prod_oesch-mobility_files/libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="prod_oesch-mobility_files/libs/bootstrap/bootstrap-9e3ffae467580fdb927a41352e75a2e0.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+
+
+</head>
+
+<body class="quarto-light">
+
+<div id="quarto-content" class="page-columns page-rows-contents page-layout-article">
+<div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+  <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#question" id="toc-question" class="nav-link active" data-scroll-target="#question">Question</a></li>
+  <li><a href="#data-and-construction" id="toc-data-and-construction" class="nav-link" data-scroll-target="#data-and-construction">Data and construction</a>
+  <ul class="collapse">
+  <li><a href="#terminology" id="toc-terminology" class="nav-link" data-scroll-target="#terminology">Terminology</a></li>
+  </ul></li>
+  <li><a href="#class-distribution-by-wave" id="toc-class-distribution-by-wave" class="nav-link" data-scroll-target="#class-distribution-by-wave">Class distribution by wave</a></li>
+  <li><a href="#does-the-vertical-order-hold-in-chile" id="toc-does-the-vertical-order-hold-in-chile" class="nav-link" data-scroll-target="#does-the-vertical-order-hold-in-chile">Does the vertical order hold in Chile?</a></li>
+  <li><a href="#isco-08-to-isco-88-crosswalk" id="toc-isco-08-to-isco-88-crosswalk" class="nav-link" data-scroll-target="#isco-08-to-isco-88-crosswalk">ISCO-08 to ISCO-88 crosswalk</a></li>
+  <li><a href="#trajectories" id="toc-trajectories" class="nav-link" data-scroll-target="#trajectories">Trajectories</a>
+  <ul class="collapse">
+  <li><a href="#vertical-by-rows-traj_v2-prof_v2" id="toc-vertical-by-rows-traj_v2-prof_v2" class="nav-link" data-scroll-target="#vertical-by-rows-traj_v2-prof_v2">Vertical by rows (<code>traj_v2</code>, <code>prof_v2</code>)</a></li>
+  <li><a href="#vertical-by-levels-traj_v3-prof_v3" id="toc-vertical-by-levels-traj_v3-prof_v3" class="nav-link" data-scroll-target="#vertical-by-levels-traj_v3-prof_v3">Vertical by levels (<code>traj_v3</code>, <code>prof_v3</code>)</a></li>
+  <li><a href="#horizontal-by-logics-traj_h-prof_h" id="toc-horizontal-by-logics-traj_h-prof_h" class="nav-link" data-scroll-target="#horizontal-by-logics-traj_h-prof_h">Horizontal by logics (<code>traj_h</code>, <code>prof_h</code>)</a></li>
+  <li><a href="#vertical-and-horizontal-at-once-traj_vh-prof_vh" id="toc-vertical-and-horizontal-at-once-traj_vh-prof_vh" class="nav-link" data-scroll-target="#vertical-and-horizontal-at-once-traj_vh-prof_vh">Vertical and horizontal at once (<code>traj_vh</code>, <code>prof_vh</code>)</a></li>
+  <li><a href="#first-by-last-class" id="toc-first-by-last-class" class="nav-link" data-scroll-target="#first-by-last-class">First by last class</a></li>
+  </ul></li>
+  <li><a href="#cell-sizes-with-all-elsoc-data" id="toc-cell-sizes-with-all-elsoc-data" class="nav-link" data-scroll-target="#cell-sizes-with-all-elsoc-data">Cell sizes with all ELSOC data</a>
+  <ul class="collapse">
+  <li><a href="#person-waves-vertical-by-horizontal" id="toc-person-waves-vertical-by-horizontal" class="nav-link" data-scroll-target="#person-waves-vertical-by-horizontal">Person-waves: vertical by horizontal</a></li>
+  <li><a href="#transitions-between-consecutive-waves-with-an-occupation" id="toc-transitions-between-consecutive-waves-with-an-occupation" class="nav-link" data-scroll-target="#transitions-between-consecutive-waves-with-an-occupation">Transitions between consecutive waves with an occupation</a></li>
+  <li><a href="#persons-vertical-by-horizontal-trajectory" id="toc-persons-vertical-by-horizontal-trajectory" class="nav-link" data-scroll-target="#persons-vertical-by-horizontal-trajectory">Persons: vertical by horizontal trajectory</a></li>
+  </ul></li>
+  <li><a href="#notes" id="toc-notes" class="nav-link" data-scroll-target="#notes">Notes</a></li>
+  </ul>
+</nav>
+</div>
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Oesch class scheme and vertical / horizontal mobility trajectories in ELSOC</h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    <div>
+    <div class="quarto-title-meta-heading">Author</div>
+    <div class="quarto-title-meta-contents">
+             <p>Julio César Iturra-Sanhueza </p>
+          </div>
+  </div>
+    
+    <div>
+    <div class="quarto-title-meta-heading">Published</div>
+    <div class="quarto-title-meta-contents">
+      <p class="date">November 25, 2026</p>
+    </div>
+  </div>
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">require</span>(<span class="st">"pacman"</span>)) <span class="fu">install.packages</span>(<span class="st">"pacman"</span>)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>pacman<span class="sc">::</span><span class="fu">p_load</span>(dplyr, tidyr, knitr)</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Built by procesamiento/prod_prep-oesch.R</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">load</span>(here<span class="sc">::</span><span class="fu">here</span>(<span class="st">"input/data/proc/elsoc_oesch.RData"</span>))</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>cw <span class="ot">&lt;-</span> oesch_diag<span class="sc">$</span>crosswalk</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>pct <span class="ot">&lt;-</span> <span class="cf">function</span>(x) <span class="fu">round</span>(<span class="dv">100</span> <span class="sc">*</span> x, <span class="dv">1</span>)</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>tab_n <span class="ot">&lt;-</span> <span class="cf">function</span>(x) x <span class="sc">%&gt;%</span> <span class="fu">rename</span>(<span class="at">Category =</span> cat) <span class="sc">%&gt;%</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="fu">across</span>(<span class="fu">where</span>(is.numeric), <span class="sc">~</span> <span class="fu">paste0</span>(.x, <span class="st">" ("</span>, <span class="fu">round</span>(<span class="dv">100</span> <span class="sc">*</span> .x <span class="sc">/</span> <span class="fu">sum</span>(.x[<span class="sc">!</span><span class="fu">is.na</span>(Category)]), <span class="dv">1</span>), <span class="st">"%)"</span>)))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+<section id="question" class="level2">
+<h2 class="anchored" data-anchor-id="question">Question</h2>
+<p>Can ELSOC support an Oesch scheme that separates the vertical (skill/hierarchy) and horizontal (work logic) dimensions, and are the cells large enough to build vertical and horizontal mobility trajectories?</p>
+</section>
+<section id="data-and-construction" class="level2">
+<h2 class="anchored" data-anchor-id="data-and-construction">Data and construction</h2>
+<ul>
+<li><strong>Occupation</strong> is only measured in waves 1, 3, 5 and 7 (2016, 2018, 2021, 2023), so a trajectory has at most four observations. Wave 1 is coded in ISCO-88 and waves 3/5/7 in ISCO-08. All waves are harmonised to ISCO-88 (<code>isco88res_3</code>, with manual repairs of codes coded from the open text or not valid in ISCO-88), the version the scheme was designed for.</li>
+<li><strong>Employment relation</strong> (<code>m07</code>): employees (1, 2, 3, 7), employers (4), own-account (5), unpaid family workers (6, counted as self-employed without employees, as in Oesch’s ESS code).</li>
+<li><strong>Number of employees</strong>: ELSOC does not ask it. For employers, the number of people supervised (<code>m06</code>) is used, and firm size (<code>m05</code>) when <code>m06</code> is 0 or missing. Only the threshold of 10 employees matters (large employers vs small business owners).</li>
+<li><strong>Classes</strong>: <code>DIGCLASS::isco88_to_oesch()</code> (16, 8 and 5 classes).</li>
+<li><strong>Out of paid work</strong>: respondents without an occupation and out of paid work (<code>m02</code> 4-9) are split by status: <strong>retired</strong> (<code>m02</code> 5), <strong>unemployed</strong> (<code>m02</code> 6) and <strong>other</strong> (students 4, domestic and care work 7, sick or disabled 8, inactive 9).</li>
+</ul>
+<p>The 8-class scheme is the 4 work logics (columns) crossed with 2 rows:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>Independent logic</th>
+<th>Technical logic</th>
+<th>Organizational logic</th>
+<th>Interpersonal logic</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Upper row</strong> (professionals, managers)</td>
+<td>Self-employed professionals and large employers</td>
+<td>Technical (semi-)professionals</td>
+<td>(Associate) managers</td>
+<td>Socio-cultural (semi-)professionals</td>
+</tr>
+<tr class="even">
+<td><strong>Lower row</strong> (workers, small business owners)</td>
+<td>Small business owners</td>
+<td>Production workers</td>
+<td>Clerks</td>
+<td>Service workers</td>
+</tr>
+</tbody>
+</table>
+<section id="terminology" class="level3">
+<h3 class="anchored" data-anchor-id="terminology">Terminology</h3>
+<ul>
+<li><strong>Row</strong>: the vertical position in the 8-class scheme (upper or lower row). Vertical mobility is a change of row.</li>
+<li><strong>Level</strong>: the vertical position in the 3-level version, from the 16-class scheme: <em>high</em> (Oesch-5 higher-grade service class: large employers, self-employed professionals, technical experts, higher-grade managers, socio-cultural professionals), <em>middle</em> (semi-professionals and clerks: technicians, lower-grade managers and administrators, socio-cultural semi-professionals, skilled and unskilled clerks) and <em>low</em> (small business owners, production workers, service workers). Unlike the rows, clerks are in the middle level.</li>
+<li><strong>Logic</strong>: the work logic, the horizontal position. Horizontal mobility is a change of logic.</li>
+<li><strong>Stable</strong> is always qualified by what is stable: <em>stable: lower row</em>, <em>stable: technical logic</em>, <em>immobile: same row and logic</em>, <em>stable: retired</em>.</li>
+<li><strong>Entry into / exit from paid work</strong>: moving from out of paid work to an occupation or the reverse. These moves are not counted as upward or downward mobility.</li>
+</ul>
+<p>Positions per wave:</p>
+<ul>
+<li><code>pos_v2</code>: row (lower, upper) or out-of-work status (retired, unemployed, other).</li>
+<li><code>pos_v3</code>: level (low, middle, high) or out-of-work status.</li>
+<li><code>logic</code>: work logic (only for those with an occupation).</li>
+</ul>
+</section>
+</section>
+<section id="class-distribution-by-wave" class="level2">
+<h2 class="anchored" data-anchor-id="class-distribution-by-wave">Class distribution by wave</h2>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>x <span class="ot">&lt;-</span> oesch_diag<span class="sc">$</span>oesch8_by_wave</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(x)[<span class="sc">-</span><span class="dv">1</span>] <span class="ot">&lt;-</span> <span class="fu">paste0</span>(<span class="st">"Wave "</span>, <span class="fu">names</span>(x)[<span class="sc">-</span><span class="dv">1</span>]); x</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 63%">
+<col style="width: 9%">
+<col style="width: 9%">
+<col style="width: 9%">
+<col style="width: 9%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Category</th>
+<th style="text-align: right;">Wave 1</th>
+<th style="text-align: right;">Wave 3</th>
+<th style="text-align: right;">Wave 5</th>
+<th style="text-align: right;">Wave 7</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Self-employed professionals and large employers</td>
+<td style="text-align: right;">37</td>
+<td style="text-align: right;">41</td>
+<td style="text-align: right;">39</td>
+<td style="text-align: right;">26</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Small business owners</td>
+<td style="text-align: right;">372</td>
+<td style="text-align: right;">469</td>
+<td style="text-align: right;">393</td>
+<td style="text-align: right;">334</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Technical (semi-)professionals</td>
+<td style="text-align: right;">66</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">67</td>
+<td style="text-align: right;">90</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Production workers</td>
+<td style="text-align: right;">374</td>
+<td style="text-align: right;">469</td>
+<td style="text-align: right;">318</td>
+<td style="text-align: right;">272</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">(Associate) managers</td>
+<td style="text-align: right;">89</td>
+<td style="text-align: right;">172</td>
+<td style="text-align: right;">142</td>
+<td style="text-align: right;">154</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Clerks</td>
+<td style="text-align: right;">192</td>
+<td style="text-align: right;">207</td>
+<td style="text-align: right;">142</td>
+<td style="text-align: right;">110</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Socio-cultural (semi-)professionals</td>
+<td style="text-align: right;">156</td>
+<td style="text-align: right;">206</td>
+<td style="text-align: right;">150</td>
+<td style="text-align: right;">147</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Service workers</td>
+<td style="text-align: right;">506</td>
+<td style="text-align: right;">623</td>
+<td style="text-align: right;">380</td>
+<td style="text-align: right;">434</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">NEET</td>
+<td style="text-align: right;">1119</td>
+<td style="text-align: right;">1417</td>
+<td style="text-align: right;">1099</td>
+<td style="text-align: right;">1147</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">No class</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">64</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">12</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>x <span class="ot">&lt;-</span> oesch_diag<span class="sc">$</span>oesch16_by_wave</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(x)[<span class="sc">-</span><span class="dv">1</span>] <span class="ot">&lt;-</span> <span class="fu">paste0</span>(<span class="st">"Wave "</span>, <span class="fu">names</span>(x)[<span class="sc">-</span><span class="dv">1</span>]); x</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 59%">
+<col style="width: 10%">
+<col style="width: 10%">
+<col style="width: 10%">
+<col style="width: 10%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Category</th>
+<th style="text-align: right;">Wave 1</th>
+<th style="text-align: right;">Wave 3</th>
+<th style="text-align: right;">Wave 5</th>
+<th style="text-align: right;">Wave 7</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Large employers</td>
+<td style="text-align: right;">11</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">6</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Self-employed professionals</td>
+<td style="text-align: right;">26</td>
+<td style="text-align: right;">33</td>
+<td style="text-align: right;">33</td>
+<td style="text-align: right;">20</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Small business owners with employees</td>
+<td style="text-align: right;">66</td>
+<td style="text-align: right;">88</td>
+<td style="text-align: right;">75</td>
+<td style="text-align: right;">45</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Small business owners without employees</td>
+<td style="text-align: right;">306</td>
+<td style="text-align: right;">381</td>
+<td style="text-align: right;">318</td>
+<td style="text-align: right;">289</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Technical experts</td>
+<td style="text-align: right;">37</td>
+<td style="text-align: right;">48</td>
+<td style="text-align: right;">48</td>
+<td style="text-align: right;">58</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Technicians</td>
+<td style="text-align: right;">29</td>
+<td style="text-align: right;">32</td>
+<td style="text-align: right;">19</td>
+<td style="text-align: right;">32</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Skilled manual</td>
+<td style="text-align: right;">289</td>
+<td style="text-align: right;">284</td>
+<td style="text-align: right;">209</td>
+<td style="text-align: right;">183</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Low-skilled manual</td>
+<td style="text-align: right;">85</td>
+<td style="text-align: right;">185</td>
+<td style="text-align: right;">109</td>
+<td style="text-align: right;">89</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Higher-grade managers and administrators</td>
+<td style="text-align: right;">23</td>
+<td style="text-align: right;">73</td>
+<td style="text-align: right;">55</td>
+<td style="text-align: right;">73</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Lower-grade managers and administrators</td>
+<td style="text-align: right;">66</td>
+<td style="text-align: right;">99</td>
+<td style="text-align: right;">87</td>
+<td style="text-align: right;">81</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Skilled clerks</td>
+<td style="text-align: right;">164</td>
+<td style="text-align: right;">159</td>
+<td style="text-align: right;">111</td>
+<td style="text-align: right;">85</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Unskilled clerks</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">48</td>
+<td style="text-align: right;">31</td>
+<td style="text-align: right;">25</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Socio-cultural professionals</td>
+<td style="text-align: right;">47</td>
+<td style="text-align: right;">94</td>
+<td style="text-align: right;">70</td>
+<td style="text-align: right;">67</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Socio-cultural semi-professionals</td>
+<td style="text-align: right;">109</td>
+<td style="text-align: right;">112</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">80</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Skilled service</td>
+<td style="text-align: right;">253</td>
+<td style="text-align: right;">286</td>
+<td style="text-align: right;">179</td>
+<td style="text-align: right;">203</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Low-skilled service</td>
+<td style="text-align: right;">253</td>
+<td style="text-align: right;">337</td>
+<td style="text-align: right;">201</td>
+<td style="text-align: right;">231</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">NEET</td>
+<td style="text-align: right;">1119</td>
+<td style="text-align: right;">1417</td>
+<td style="text-align: right;">1099</td>
+<td style="text-align: right;">1147</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">No class</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">64</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">12</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<p>Out of paid work (NEET) by status:</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>x <span class="ot">&lt;-</span> oesch_diag<span class="sc">$</span>oow_by_wave</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(x)[<span class="sc">-</span><span class="dv">1</span>] <span class="ot">&lt;-</span> <span class="fu">paste0</span>(<span class="st">"Wave "</span>, <span class="fu">names</span>(x)[<span class="sc">-</span><span class="dv">1</span>]); x</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Category</th>
+<th style="text-align: right;">Wave 1</th>
+<th style="text-align: right;">Wave 3</th>
+<th style="text-align: right;">Wave 5</th>
+<th style="text-align: right;">Wave 7</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">retired</td>
+<td style="text-align: right;">371</td>
+<td style="text-align: right;">479</td>
+<td style="text-align: right;">433</td>
+<td style="text-align: right;">631</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">unemployed</td>
+<td style="text-align: right;">166</td>
+<td style="text-align: right;">198</td>
+<td style="text-align: right;">172</td>
+<td style="text-align: right;">156</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">other</td>
+<td style="text-align: right;">582</td>
+<td style="text-align: right;">740</td>
+<td style="text-align: right;">494</td>
+<td style="text-align: right;">360</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<p>Person-waves with an occupation but no class:</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>oesch_diag<span class="sc">$</span>no_class</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">reason</th>
+<th style="text-align: right;">n</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Armed forces (ISCO 0110)</td>
+<td style="text-align: right;">24</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">No ISCO code, m02 missing</td>
+<td style="text-align: right;">26</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Other</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Working, no ISCO code</td>
+<td style="text-align: right;">51</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</section>
+<section id="does-the-vertical-order-hold-in-chile" class="level2">
+<h2 class="anchored" data-anchor-id="does-the-vertical-order-hold-in-chile">Does the vertical order hold in Chile?</h2>
+<p>Mean ISEI, share with university education and median individual income (CLP, positive incomes) by Oesch-16 class, pooled waves.</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>oesch_diag<span class="sc">$</span>validation <span class="sc">%&gt;%</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">transmute</span>(<span class="st">`</span><span class="at">Oesch 16</span><span class="st">`</span> <span class="ot">=</span> oesch16, <span class="st">`</span><span class="at">Oesch 8</span><span class="st">`</span> <span class="ot">=</span> oesch8, <span class="at">Level =</span> vert3, <span class="at">N =</span> n,</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>            <span class="at">ISEI =</span> <span class="fu">round</span>(isei_mean, <span class="dv">1</span>), <span class="st">`</span><span class="at">% university</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">round</span>(pct_tertiary, <span class="dv">1</span>), <span class="st">`</span><span class="at">Median income</span><span class="st">`</span> <span class="ot">=</span> inc_median)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 30%">
+<col style="width: 36%">
+<col style="width: 5%">
+<col style="width: 3%">
+<col style="width: 3%">
+<col style="width: 9%">
+<col style="width: 10%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Oesch 16</th>
+<th style="text-align: left;">Oesch 8</th>
+<th style="text-align: left;">Level</th>
+<th style="text-align: right;">N</th>
+<th style="text-align: right;">ISEI</th>
+<th style="text-align: right;">% university</th>
+<th style="text-align: right;">Median income</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Large employers</td>
+<td style="text-align: left;">Self-employed professionals and large employers</td>
+<td style="text-align: left;">high</td>
+<td style="text-align: right;">31</td>
+<td style="text-align: right;">47.3</td>
+<td style="text-align: right;">51.6</td>
+<td style="text-align: right;">580000.0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Self-employed professionals</td>
+<td style="text-align: left;">Self-employed professionals and large employers</td>
+<td style="text-align: left;">high</td>
+<td style="text-align: right;">112</td>
+<td style="text-align: right;">69.9</td>
+<td style="text-align: right;">78.6</td>
+<td style="text-align: right;">800000.0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Small business owners with employees</td>
+<td style="text-align: left;">Small business owners</td>
+<td style="text-align: left;">low</td>
+<td style="text-align: right;">274</td>
+<td style="text-align: right;">41.1</td>
+<td style="text-align: right;">21.5</td>
+<td style="text-align: right;">700000.0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Small business owners without employees</td>
+<td style="text-align: left;">Small business owners</td>
+<td style="text-align: left;">low</td>
+<td style="text-align: right;">1294</td>
+<td style="text-align: right;">34.8</td>
+<td style="text-align: right;">8.1</td>
+<td style="text-align: right;">300000.0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Technical experts</td>
+<td style="text-align: left;">Technical (semi-)professionals</td>
+<td style="text-align: left;">high</td>
+<td style="text-align: right;">191</td>
+<td style="text-align: right;">70.5</td>
+<td style="text-align: right;">88.0</td>
+<td style="text-align: right;">1200000.0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Technicians</td>
+<td style="text-align: left;">Technical (semi-)professionals</td>
+<td style="text-align: left;">middle</td>
+<td style="text-align: right;">112</td>
+<td style="text-align: right;">51.0</td>
+<td style="text-align: right;">33.0</td>
+<td style="text-align: right;">630000.0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Skilled manual</td>
+<td style="text-align: left;">Production workers</td>
+<td style="text-align: left;">low</td>
+<td style="text-align: right;">965</td>
+<td style="text-align: right;">31.0</td>
+<td style="text-align: right;">6.0</td>
+<td style="text-align: right;">500000.0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Low-skilled manual</td>
+<td style="text-align: left;">Production workers</td>
+<td style="text-align: left;">low</td>
+<td style="text-align: right;">468</td>
+<td style="text-align: right;">24.8</td>
+<td style="text-align: right;">9.0</td>
+<td style="text-align: right;">400000.0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Higher-grade managers and administrators</td>
+<td style="text-align: left;">(Associate) managers</td>
+<td style="text-align: left;">high</td>
+<td style="text-align: right;">224</td>
+<td style="text-align: right;">70.7</td>
+<td style="text-align: right;">74.6</td>
+<td style="text-align: right;">1200000.0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Lower-grade managers and administrators</td>
+<td style="text-align: left;">(Associate) managers</td>
+<td style="text-align: left;">middle</td>
+<td style="text-align: right;">333</td>
+<td style="text-align: right;">53.1</td>
+<td style="text-align: right;">34.2</td>
+<td style="text-align: right;">760000.0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Skilled clerks</td>
+<td style="text-align: left;">Clerks</td>
+<td style="text-align: left;">middle</td>
+<td style="text-align: right;">519</td>
+<td style="text-align: right;">43.6</td>
+<td style="text-align: right;">24.3</td>
+<td style="text-align: right;">500000.0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Unskilled clerks</td>
+<td style="text-align: left;">Clerks</td>
+<td style="text-align: left;">middle</td>
+<td style="text-align: right;">132</td>
+<td style="text-align: right;">52.8</td>
+<td style="text-align: right;">22.0</td>
+<td style="text-align: right;">400000.0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Socio-cultural professionals</td>
+<td style="text-align: left;">Socio-cultural (semi-)professionals</td>
+<td style="text-align: left;">high</td>
+<td style="text-align: right;">278</td>
+<td style="text-align: right;">71.0</td>
+<td style="text-align: right;">86.3</td>
+<td style="text-align: right;">950000.0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Socio-cultural semi-professionals</td>
+<td style="text-align: left;">Socio-cultural (semi-)professionals</td>
+<td style="text-align: left;">middle</td>
+<td style="text-align: right;">381</td>
+<td style="text-align: right;">50.5</td>
+<td style="text-align: right;">64.5</td>
+<td style="text-align: right;">602500.5</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Skilled service</td>
+<td style="text-align: left;">Service workers</td>
+<td style="text-align: left;">low</td>
+<td style="text-align: right;">921</td>
+<td style="text-align: right;">36.8</td>
+<td style="text-align: right;">13.0</td>
+<td style="text-align: right;">375000.0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Low-skilled service</td>
+<td style="text-align: left;">Service workers</td>
+<td style="text-align: left;">low</td>
+<td style="text-align: right;">1022</td>
+<td style="text-align: right;">20.6</td>
+<td style="text-align: right;">6.0</td>
+<td style="text-align: right;">300000.0</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</section>
+<section id="isco-08-to-isco-88-crosswalk" class="level2">
+<h2 class="anchored" data-anchor-id="isco-08-to-isco-88-crosswalk">ISCO-08 to ISCO-88 crosswalk</h2>
+<p>In waves 3/5/7, the class from the harmonised ISCO-88 code is compared with the class from the native ISCO-08 code (<code>isco08_to_oesch</code>). Same 8-class: 97.1%; same work logic: 98.1%; same row (vertical): 98.4% (N = 5394 person-waves).</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>m <span class="ot">&lt;-</span> <span class="fu">unclass</span>(cw<span class="sc">$</span>table); <span class="fu">data.frame</span>(<span class="st">`</span><span class="at">Harmonised ISCO-88</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">rownames</span>(m), <span class="fu">matrix</span>(m, <span class="fu">nrow</span>(m), <span class="at">dimnames =</span> <span class="fu">list</span>(<span class="cn">NULL</span>, <span class="fu">colnames</span>(m))), <span class="at">check.names =</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 19%">
+<col style="width: 8%">
+<col style="width: 2%">
+<col style="width: 7%">
+<col style="width: 19%">
+<col style="width: 6%">
+<col style="width: 8%">
+<col style="width: 14%">
+<col style="width: 12%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Harmonised ISCO-88</th>
+<th style="text-align: right;">(Associate) managers</th>
+<th style="text-align: right;">Clerks</th>
+<th style="text-align: right;">Production workers</th>
+<th style="text-align: right;">Self-employed professionals and large employers</th>
+<th style="text-align: right;">Service workers</th>
+<th style="text-align: right;">Small business owners</th>
+<th style="text-align: right;">Socio-cultural (semi-)professionals</th>
+<th style="text-align: right;">Technical (semi-)professionals</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Self-employed professionals and large employers</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">88</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">17</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Small business owners</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1186</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Technical (semi-)professionals</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">209</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Production workers</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1037</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">15</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">(Associate) managers</td>
+<td style="text-align: right;">379</td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">22</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">42</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Clerks</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">456</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Socio-cultural (semi-)professionals</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">485</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Service workers</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1397</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">5</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</section>
+<section id="trajectories" class="level2">
+<h2 class="anchored" data-anchor-id="trajectories">Trajectories</h2>
+<p>Rule: first vs last observed position, with the 75% rule (with three or more observations and at least 75% of them in one position, the person is stable in that position). A trajectory needs at least two observed positions. Horizontal and joint trajectories use only the waves with an occupation.</p>
+<p>Vertical trajectories also use the waves out of paid work, which is not treated as the lowest rung:</p>
+<ul>
+<li>first and last position with an occupation: <em>stable: lower/upper row</em>, <em>upward (lower to upper row)</em> or <em>downward (upper to lower row)</em>;</li>
+<li>out of paid work at the start and with an occupation at the end: <em>entry into paid work</em> (the detailed version keeps the status of origin);</li>
+<li>with an occupation at the start and out of paid work at the end: <em>exit from paid work</em> (the detailed version keeps the status of destination);</li>
+<li>out of paid work at both ends: <em>stable: retired</em> or <em>stable: unemployed</em> when the status is the same, otherwise <em>stable: out of work, other/mixed</em> (students, domestic and care work, sick or disabled, inactive, or different statuses at each end).</li>
+</ul>
+<section id="vertical-by-rows-traj_v2-prof_v2" class="level3">
+<h3 class="anchored" data-anchor-id="vertical-by-rows-traj_v2-prof_v2">Vertical by rows (<code>traj_v2</code>, <code>prof_v2</code>)</h3>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="fu">tab_n</span>(oesch_diag<span class="sc">$</span>n_traj_v2)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Category</th>
+<th style="text-align: left;">N</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Downward (upper to lower row)</td>
+<td style="text-align: left;">91 (2.5%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Entry into paid work (from other out of work)</td>
+<td style="text-align: left;">238 (6.6%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Entry into paid work (from retirement)</td>
+<td style="text-align: left;">24 (0.7%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Entry into paid work (from unemployment)</td>
+<td style="text-align: left;">102 (2.8%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Exit from paid work (to other out of work)</td>
+<td style="text-align: left;">137 (3.8%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Exit from paid work (to retirement)</td>
+<td style="text-align: left;">171 (4.8%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Exit from paid work (to unemployment)</td>
+<td style="text-align: left;">104 (2.9%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Stable: lower row</td>
+<td style="text-align: left;">1265 (35.2%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Stable: out of work, other/mixed</td>
+<td style="text-align: left;">542 (15.1%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Stable: retired</td>
+<td style="text-align: left;">429 (11.9%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Stable: unemployed</td>
+<td style="text-align: left;">41 (1.1%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Stable: upper row</td>
+<td style="text-align: left;">301 (8.4%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Upward (lower to upper row)</td>
+<td style="text-align: left;">147 (4.1%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">NA</td>
+<td style="text-align: left;">855 (23.8%)</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu">tab_n</span>(oesch_diag<span class="sc">$</span>n_prof_v2)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Category</th>
+<th style="text-align: left;">N</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Stable: lower row</td>
+<td style="text-align: left;">1265 (35.2%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Stable: upper row</td>
+<td style="text-align: left;">301 (8.4%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Upward (lower to upper row)</td>
+<td style="text-align: left;">147 (4.1%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Downward (upper to lower row)</td>
+<td style="text-align: left;">91 (2.5%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Entry into paid work</td>
+<td style="text-align: left;">364 (10.1%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Exit from paid work</td>
+<td style="text-align: left;">412 (11.5%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Stable: retired</td>
+<td style="text-align: left;">429 (11.9%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Stable: unemployed</td>
+<td style="text-align: left;">41 (1.1%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Stable: out of work, other/mixed</td>
+<td style="text-align: left;">542 (15.1%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">NA</td>
+<td style="text-align: left;">855 (23.8%)</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</section>
+<section id="vertical-by-levels-traj_v3-prof_v3" class="level3">
+<h3 class="anchored" data-anchor-id="vertical-by-levels-traj_v3-prof_v3">Vertical by levels (<code>traj_v3</code>, <code>prof_v3</code>)</h3>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="fu">tab_n</span>(oesch_diag<span class="sc">$</span>n_traj_v3)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Category</th>
+<th style="text-align: left;">N</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Downward (high to low level)</td>
+<td style="text-align: left;">20 (0.6%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Downward (high to middle level)</td>
+<td style="text-align: left;">30 (0.8%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Downward (middle to low level)</td>
+<td style="text-align: left;">88 (2.4%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Entry into paid work (from other out of work)</td>
+<td style="text-align: left;">240 (6.7%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Entry into paid work (from retirement)</td>
+<td style="text-align: left;">25 (0.7%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Entry into paid work (from unemployment)</td>
+<td style="text-align: left;">105 (2.9%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Exit from paid work (to other out of work)</td>
+<td style="text-align: left;">138 (3.8%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Exit from paid work (to retirement)</td>
+<td style="text-align: left;">175 (4.9%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Exit from paid work (to unemployment)</td>
+<td style="text-align: left;">106 (3%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Stable: high level</td>
+<td style="text-align: left;">151 (4.2%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Stable: low level</td>
+<td style="text-align: left;">1086 (30.2%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Stable: middle level</td>
+<td style="text-align: left;">227 (6.3%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Stable: out of work, other/mixed</td>
+<td style="text-align: left;">542 (15.1%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Stable: retired</td>
+<td style="text-align: left;">429 (11.9%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Stable: unemployed</td>
+<td style="text-align: left;">41 (1.1%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Upward (low to high level)</td>
+<td style="text-align: left;">42 (1.2%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Upward (low to middle level)</td>
+<td style="text-align: left;">98 (2.7%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Upward (middle to high level)</td>
+<td style="text-align: left;">49 (1.4%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">NA</td>
+<td style="text-align: left;">855 (23.8%)</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="fu">tab_n</span>(oesch_diag<span class="sc">$</span>n_prof_v3)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Category</th>
+<th style="text-align: left;">N</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Stable: low level</td>
+<td style="text-align: left;">1086 (30.2%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Stable: middle level</td>
+<td style="text-align: left;">227 (6.3%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Stable: high level</td>
+<td style="text-align: left;">151 (4.2%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Upward (to a higher level)</td>
+<td style="text-align: left;">189 (5.3%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Downward (to a lower level)</td>
+<td style="text-align: left;">138 (3.8%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Entry into paid work</td>
+<td style="text-align: left;">370 (10.3%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Exit from paid work</td>
+<td style="text-align: left;">419 (11.7%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Stable: retired</td>
+<td style="text-align: left;">429 (11.9%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Stable: unemployed</td>
+<td style="text-align: left;">41 (1.1%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Stable: out of work, other/mixed</td>
+<td style="text-align: left;">542 (15.1%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">NA</td>
+<td style="text-align: left;">855 (23.8%)</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</section>
+<section id="horizontal-by-logics-traj_h-prof_h" class="level3">
+<h3 class="anchored" data-anchor-id="horizontal-by-logics-traj_h-prof_h">Horizontal by logics (<code>traj_h</code>, <code>prof_h</code>)</h3>
+<p><em>Stable: X logic</em> (same logic at the first and last wave with an occupation; the row may change) or <em>change of logic</em>, split in <code>traj_h</code> into changes <em>between employee logics</em> and <em>into/out of self-employment</em> (one end is the independent logic).</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="fu">tab_n</span>(oesch_diag<span class="sc">$</span>n_traj_h_detail)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Category</th>
+<th style="text-align: left;">N</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">From independent to interpersonal logic</td>
+<td style="text-align: left;">80 (3.6%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">From independent to organizational logic</td>
+<td style="text-align: left;">43 (1.9%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">From independent to technical logic</td>
+<td style="text-align: left;">46 (2.1%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">From interpersonal to independent logic</td>
+<td style="text-align: left;">95 (4.3%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">From interpersonal to organizational logic</td>
+<td style="text-align: left;">59 (2.7%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">From interpersonal to technical logic</td>
+<td style="text-align: left;">82 (3.7%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">From organizational to independent logic</td>
+<td style="text-align: left;">37 (1.7%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">From organizational to interpersonal logic</td>
+<td style="text-align: left;">65 (2.9%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">From organizational to technical logic</td>
+<td style="text-align: left;">36 (1.6%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">From technical to independent logic</td>
+<td style="text-align: left;">59 (2.7%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">From technical to interpersonal logic</td>
+<td style="text-align: left;">55 (2.5%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">From technical to organizational logic</td>
+<td style="text-align: left;">62 (2.8%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Stable: independent logic</td>
+<td style="text-align: left;">342 (15.5%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Stable: interpersonal logic</td>
+<td style="text-align: left;">567 (25.6%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Stable: organizational logic</td>
+<td style="text-align: left;">220 (9.9%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Stable: technical logic</td>
+<td style="text-align: left;">364 (16.5%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">NA</td>
+<td style="text-align: left;">2235 (101%)</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="fu">tab_n</span>(oesch_diag<span class="sc">$</span>n_traj_h)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Category</th>
+<th style="text-align: left;">N</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Stable: technical logic</td>
+<td style="text-align: left;">364 (16.5%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Stable: interpersonal logic</td>
+<td style="text-align: left;">567 (25.6%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Stable: organizational logic</td>
+<td style="text-align: left;">220 (9.9%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Stable: independent logic</td>
+<td style="text-align: left;">342 (15.5%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Change of logic: between employee logics</td>
+<td style="text-align: left;">359 (16.2%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Change of logic: into/out of self-employment</td>
+<td style="text-align: left;">360 (16.3%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">NA</td>
+<td style="text-align: left;">2235 (101%)</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="fu">tab_n</span>(oesch_diag<span class="sc">$</span>n_prof_h)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Category</th>
+<th style="text-align: left;">N</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Stable: technical logic</td>
+<td style="text-align: left;">364 (16.5%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Stable: interpersonal logic</td>
+<td style="text-align: left;">567 (25.6%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Stable: organizational logic</td>
+<td style="text-align: left;">220 (9.9%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Stable: independent logic</td>
+<td style="text-align: left;">342 (15.5%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Change of logic</td>
+<td style="text-align: left;">719 (32.5%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">NA</td>
+<td style="text-align: left;">2235 (101%)</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</section>
+<section id="vertical-and-horizontal-at-once-traj_vh-prof_vh" class="level3">
+<h3 class="anchored" data-anchor-id="vertical-and-horizontal-at-once-traj_vh-prof_vh">Vertical and horizontal at once (<code>traj_vh</code>, <code>prof_vh</code>)</h3>
+<p>Based on the 8 classes, first and last wave with an occupation: <em>immobile: same row and logic</em> (same class), <em>horizontal only: same row, other logic</em>, <em>vertical only: other row, same logic</em> and <em>vertical + horizontal: other row and logic</em>. <code>traj_vh</code> adds the direction of the change of row (up a row / down a row).</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="fu">tab_n</span>(oesch_diag<span class="sc">$</span>n_traj_vh)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Category</th>
+<th style="text-align: left;">N</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Immobile: same row and logic</td>
+<td style="text-align: left;">1347 (60.9%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Horizontal only: same row, other logic</td>
+<td style="text-align: left;">520 (23.5%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Vertical only: up a row, same logic</td>
+<td style="text-align: left;">86 (3.9%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Vertical only: down a row, same logic</td>
+<td style="text-align: left;">50 (2.3%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Vertical + horizontal: up a row, other logic</td>
+<td style="text-align: left;">127 (5.7%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Vertical + horizontal: down a row, other logic</td>
+<td style="text-align: left;">82 (3.7%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">NA</td>
+<td style="text-align: left;">2235 (101%)</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="fu">tab_n</span>(oesch_diag<span class="sc">$</span>n_prof_vh)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Category</th>
+<th style="text-align: left;">N</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Immobile: same row and logic</td>
+<td style="text-align: left;">1347 (60.9%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Horizontal only: same row, other logic</td>
+<td style="text-align: left;">520 (23.5%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Vertical only: other row, same logic</td>
+<td style="text-align: left;">136 (6.1%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Vertical + horizontal: other row and logic</td>
+<td style="text-align: left;">209 (9.4%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">NA</td>
+<td style="text-align: left;">2235 (101%)</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</section>
+<section id="first-by-last-class" class="level3">
+<h3 class="anchored" data-anchor-id="first-by-last-class">First by last class</h3>
+<p>Respondents with two or more waves with an occupation, first (rows) by last (columns) class, 8 x 8:</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>oesch_diag<span class="sc">$</span>first_last_8x8</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 19%">
+<col style="width: 19%">
+<col style="width: 8%">
+<col style="width: 12%">
+<col style="width: 7%">
+<col style="width: 8%">
+<col style="width: 2%">
+<col style="width: 14%">
+<col style="width: 6%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Category</th>
+<th style="text-align: right;">Self-employed professionals and large employers</th>
+<th style="text-align: right;">Small business owners</th>
+<th style="text-align: right;">Technical (semi-)professionals</th>
+<th style="text-align: right;">Production workers</th>
+<th style="text-align: right;">(Associate) managers</th>
+<th style="text-align: right;">Clerks</th>
+<th style="text-align: right;">Socio-cultural (semi-)professionals</th>
+<th style="text-align: right;">Service workers</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Self-employed professionals and large employers</td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Small business owners</td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">291</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">22</td>
+<td style="text-align: right;">14</td>
+<td style="text-align: right;">13</td>
+<td style="text-align: right;">67</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Technical (semi-)professionals</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">45</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Production workers</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">60</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">264</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">22</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">60</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">(Associate) managers</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">21</td>
+<td style="text-align: right;">11</td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">57</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Clerks</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">52</td>
+<td style="text-align: right;">85</td>
+<td style="text-align: right;">14</td>
+<td style="text-align: right;">35</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Socio-cultural (semi-)professionals</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">11</td>
+<td style="text-align: right;">11</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">129</td>
+<td style="text-align: right;">26</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Service workers</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">83</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">71</td>
+<td style="text-align: right;">24</td>
+<td style="text-align: right;">22</td>
+<td style="text-align: right;">26</td>
+<td style="text-align: right;">360</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</section>
+</section>
+<section id="cell-sizes-with-all-elsoc-data" class="level2">
+<h2 class="anchored" data-anchor-id="cell-sizes-with-all-elsoc-data">Cell sizes with all ELSOC data</h2>
+<p>All respondents (original and refresh samples), waves 1, 3, 5 and 7. Three units of analysis: person-waves, transitions between consecutive waves with an occupation, and persons (trajectories).</p>
+<section id="person-waves-vertical-by-horizontal" class="level3">
+<h3 class="anchored" data-anchor-id="person-waves-vertical-by-horizontal">Person-waves: vertical by horizontal</h3>
+<p>Person-waves with an Oesch class, rows by work logic:</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>oesch_diag<span class="sc">$</span>all_pw_v2_logic</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Category</th>
+<th style="text-align: right;">Independent</th>
+<th style="text-align: right;">Technical</th>
+<th style="text-align: right;">Organizational</th>
+<th style="text-align: right;">Interpersonal</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Lower row</td>
+<td style="text-align: right;">1568</td>
+<td style="text-align: right;">1433</td>
+<td style="text-align: right;">651</td>
+<td style="text-align: right;">1943</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Upper row</td>
+<td style="text-align: right;">143</td>
+<td style="text-align: right;">303</td>
+<td style="text-align: right;">557</td>
+<td style="text-align: right;">659</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<p>Levels by work logic (the independent logic has no middle level):</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>oesch_diag<span class="sc">$</span>all_pw_v3_logic</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Category</th>
+<th style="text-align: right;">Independent</th>
+<th style="text-align: right;">Technical</th>
+<th style="text-align: right;">Organizational</th>
+<th style="text-align: right;">Interpersonal</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Low level</td>
+<td style="text-align: right;">1568</td>
+<td style="text-align: right;">1433</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1943</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Middle level</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">112</td>
+<td style="text-align: right;">984</td>
+<td style="text-align: right;">381</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">High level</td>
+<td style="text-align: right;">143</td>
+<td style="text-align: right;">191</td>
+<td style="text-align: right;">224</td>
+<td style="text-align: right;">278</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<p>Distinct persons ever observed in each cell:</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>oesch_diag<span class="sc">$</span>all_persons_v2_logic</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Category</th>
+<th style="text-align: right;">Independent</th>
+<th style="text-align: right;">Technical</th>
+<th style="text-align: right;">Organizational</th>
+<th style="text-align: right;">Interpersonal</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Lower row</td>
+<td style="text-align: right;">975</td>
+<td style="text-align: right;">855</td>
+<td style="text-align: right;">456</td>
+<td style="text-align: right;">1210</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Upper row</td>
+<td style="text-align: right;">103</td>
+<td style="text-align: right;">208</td>
+<td style="text-align: right;">417</td>
+<td style="text-align: right;">389</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</section>
+<section id="transitions-between-consecutive-waves-with-an-occupation" class="level3">
+<h3 class="anchored" data-anchor-id="transitions-between-consecutive-waves-with-an-occupation">Transitions between consecutive waves with an occupation</h3>
+<p>3949 transitions from 2212 persons. A wave without an occupation (out of paid work or missing) is skipped, so a transition can span more than one wave gap.</p>
+<p>Vertical (change of row) by horizontal (change of work logic):</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>oesch_diag<span class="sc">$</span>all_tr_v_h</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Category</th>
+<th style="text-align: right;">Same logic</th>
+<th style="text-align: right;">Other logic</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Same row</td>
+<td style="text-align: right;">2407</td>
+<td style="text-align: right;">924</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Up a row</td>
+<td style="text-align: right;">164</td>
+<td style="text-align: right;">190</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Down a row</td>
+<td style="text-align: right;">122</td>
+<td style="text-align: right;">142</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<p>Vertical moves within the same work logic, by logic of origin:</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb22"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>oesch_diag<span class="sc">$</span>all_tr_logic_v</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Category</th>
+<th style="text-align: right;">Same row</th>
+<th style="text-align: right;">Up a row</th>
+<th style="text-align: right;">Down a row</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Independent</td>
+<td style="text-align: right;">580</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">10</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Technical</td>
+<td style="text-align: right;">616</td>
+<td style="text-align: right;">34</td>
+<td style="text-align: right;">21</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Organizational</td>
+<td style="text-align: right;">280</td>
+<td style="text-align: right;">76</td>
+<td style="text-align: right;">47</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Interpersonal</td>
+<td style="text-align: right;">931</td>
+<td style="text-align: right;">42</td>
+<td style="text-align: right;">44</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<p>Logic of origin (rows) by logic of destination (columns):</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>oesch_diag<span class="sc">$</span>all_tr_logic_logic</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Category</th>
+<th style="text-align: right;">Independent</th>
+<th style="text-align: right;">Technical</th>
+<th style="text-align: right;">Organizational</th>
+<th style="text-align: right;">Interpersonal</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Independent</td>
+<td style="text-align: right;">602</td>
+<td style="text-align: right;">91</td>
+<td style="text-align: right;">67</td>
+<td style="text-align: right;">133</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Technical</td>
+<td style="text-align: right;">108</td>
+<td style="text-align: right;">671</td>
+<td style="text-align: right;">106</td>
+<td style="text-align: right;">100</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Organizational</td>
+<td style="text-align: right;">61</td>
+<td style="text-align: right;">73</td>
+<td style="text-align: right;">403</td>
+<td style="text-align: right;">127</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Interpersonal</td>
+<td style="text-align: right;">153</td>
+<td style="text-align: right;">132</td>
+<td style="text-align: right;">105</td>
+<td style="text-align: right;">1017</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<p>8 x 8 (origin in rows, destination in columns):</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb24"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>oesch_diag<span class="sc">$</span>all_tr_8x8</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 19%">
+<col style="width: 19%">
+<col style="width: 8%">
+<col style="width: 12%">
+<col style="width: 7%">
+<col style="width: 8%">
+<col style="width: 2%">
+<col style="width: 14%">
+<col style="width: 6%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Category</th>
+<th style="text-align: right;">Self-employed professionals and large employers</th>
+<th style="text-align: right;">Small business owners</th>
+<th style="text-align: right;">Technical (semi-)professionals</th>
+<th style="text-align: right;">Production workers</th>
+<th style="text-align: right;">(Associate) managers</th>
+<th style="text-align: right;">Clerks</th>
+<th style="text-align: right;">Socio-cultural (semi-)professionals</th>
+<th style="text-align: right;">Service workers</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Self-employed professionals and large employers</td>
+<td style="text-align: right;">33</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">11</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">13</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Small business owners</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">547</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">71</td>
+<td style="text-align: right;">33</td>
+<td style="text-align: right;">22</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">103</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Technical (semi-)professionals</td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">82</td>
+<td style="text-align: right;">21</td>
+<td style="text-align: right;">25</td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Production workers</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">91</td>
+<td style="text-align: right;">34</td>
+<td style="text-align: right;">534</td>
+<td style="text-align: right;">40</td>
+<td style="text-align: right;">34</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">82</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">(Associate) managers</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">33</td>
+<td style="text-align: right;">23</td>
+<td style="text-align: right;">14</td>
+<td style="text-align: right;">110</td>
+<td style="text-align: right;">47</td>
+<td style="text-align: right;">11</td>
+<td style="text-align: right;">41</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Clerks</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">21</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">26</td>
+<td style="text-align: right;">76</td>
+<td style="text-align: right;">170</td>
+<td style="text-align: right;">19</td>
+<td style="text-align: right;">56</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Socio-cultural (semi-)professionals</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">14</td>
+<td style="text-align: right;">14</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">15</td>
+<td style="text-align: right;">254</td>
+<td style="text-align: right;">44</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Service workers</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">128</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">107</td>
+<td style="text-align: right;">41</td>
+<td style="text-align: right;">33</td>
+<td style="text-align: right;">42</td>
+<td style="text-align: right;">677</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</section>
+<section id="persons-vertical-by-horizontal-trajectory" class="level3">
+<h3 class="anchored" data-anchor-id="persons-vertical-by-horizontal-trajectory">Persons: vertical by horizontal trajectory</h3>
+<p>Vertical by rows, with out-of-work positions (<code>prof_v2</code>), by horizontal (<code>prof_h</code>). The horizontal trajectory needs two waves with an occupation, so people who are mostly out of paid work drop out:</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>oesch_diag<span class="sc">$</span>all_traj_v2_h</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 21%">
+<col style="width: 15%">
+<col style="width: 17%">
+<col style="width: 18%">
+<col style="width: 16%">
+<col style="width: 10%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Category</th>
+<th style="text-align: right;">Stable: technical logic</th>
+<th style="text-align: right;">Stable: interpersonal logic</th>
+<th style="text-align: right;">Stable: organizational logic</th>
+<th style="text-align: right;">Stable: independent logic</th>
+<th style="text-align: right;">Change of logic</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Stable: lower row</td>
+<td style="text-align: right;">254</td>
+<td style="text-align: right;">320</td>
+<td style="text-align: right;">85</td>
+<td style="text-align: right;">246</td>
+<td style="text-align: right;">360</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Stable: upper row</td>
+<td style="text-align: right;">42</td>
+<td style="text-align: right;">124</td>
+<td style="text-align: right;">50</td>
+<td style="text-align: right;">19</td>
+<td style="text-align: right;">66</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Upward (lower to upper row)</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">15</td>
+<td style="text-align: right;">34</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">81</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Downward (upper to lower row)</td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">15</td>
+<td style="text-align: right;">15</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">53</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Entry into paid work</td>
+<td style="text-align: right;">22</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">24</td>
+<td style="text-align: right;">22</td>
+<td style="text-align: right;">82</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Exit from paid work</td>
+<td style="text-align: right;">26</td>
+<td style="text-align: right;">52</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">46</td>
+<td style="text-align: right;">69</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Stable: retired</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Stable: unemployed</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Stable: out of work, other/mixed</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">5</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<p>Vertical by levels, with out-of-work positions (<code>prof_v3</code>), by horizontal:</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb26"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a>oesch_diag<span class="sc">$</span>all_traj_v3_h</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 21%">
+<col style="width: 15%">
+<col style="width: 17%">
+<col style="width: 18%">
+<col style="width: 16%">
+<col style="width: 10%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Category</th>
+<th style="text-align: right;">Stable: technical logic</th>
+<th style="text-align: right;">Stable: interpersonal logic</th>
+<th style="text-align: right;">Stable: organizational logic</th>
+<th style="text-align: right;">Stable: independent logic</th>
+<th style="text-align: right;">Change of logic</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Stable: low level</td>
+<td style="text-align: right;">254</td>
+<td style="text-align: right;">316</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">246</td>
+<td style="text-align: right;">270</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Stable: middle level</td>
+<td style="text-align: right;">11</td>
+<td style="text-align: right;">57</td>
+<td style="text-align: right;">143</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">16</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Stable: high level</td>
+<td style="text-align: right;">24</td>
+<td style="text-align: right;">46</td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">43</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Upward (to a higher level)</td>
+<td style="text-align: right;">17</td>
+<td style="text-align: right;">26</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">123</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Downward (to a lower level)</td>
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">25</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">97</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Entry into paid work</td>
+<td style="text-align: right;">22</td>
+<td style="text-align: right;">37</td>
+<td style="text-align: right;">22</td>
+<td style="text-align: right;">22</td>
+<td style="text-align: right;">89</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Exit from paid work</td>
+<td style="text-align: right;">26</td>
+<td style="text-align: right;">55</td>
+<td style="text-align: right;">11</td>
+<td style="text-align: right;">47</td>
+<td style="text-align: right;">73</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Stable: retired</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Stable: unemployed</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Stable: out of work, other/mixed</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">5</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<p>Vertical by rows, waves with an occupation only (<code>prof_vocc</code>), by horizontal:</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>oesch_diag<span class="sc">$</span>all_traj_vocc_h</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 19%">
+<col style="width: 15%">
+<col style="width: 18%">
+<col style="width: 18%">
+<col style="width: 16%">
+<col style="width: 10%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Category</th>
+<th style="text-align: right;">Stable: technical logic</th>
+<th style="text-align: right;">Stable: interpersonal logic</th>
+<th style="text-align: right;">Stable: organizational logic</th>
+<th style="text-align: right;">Stable: independent logic</th>
+<th style="text-align: right;">Change of logic</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Stable: lower row</td>
+<td style="text-align: right;">293</td>
+<td style="text-align: right;">388</td>
+<td style="text-align: right;">96</td>
+<td style="text-align: right;">310</td>
+<td style="text-align: right;">452</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Stable: upper row</td>
+<td style="text-align: right;">48</td>
+<td style="text-align: right;">137</td>
+<td style="text-align: right;">63</td>
+<td style="text-align: right;">23</td>
+<td style="text-align: right;">78</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Upward (lower to upper row)</td>
+<td style="text-align: right;">14</td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">43</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">113</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Downward (upper to lower row)</td>
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">22</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">76</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<p>Vertical by rows, waves with an occupation only, by type of change of logic (<code>traj_h</code>):</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb28"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a>oesch_diag<span class="sc">$</span>all_traj_vocc_htype</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 13%">
+<col style="width: 10%">
+<col style="width: 12%">
+<col style="width: 13%">
+<col style="width: 11%">
+<col style="width: 18%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Category</th>
+<th style="text-align: right;">Stable: technical logic</th>
+<th style="text-align: right;">Stable: interpersonal logic</th>
+<th style="text-align: right;">Stable: organizational logic</th>
+<th style="text-align: right;">Stable: independent logic</th>
+<th style="text-align: right;">Change of logic: between employee logics</th>
+<th style="text-align: right;">Change of logic: into/out of self-employment</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Stable: lower row</td>
+<td style="text-align: right;">293</td>
+<td style="text-align: right;">388</td>
+<td style="text-align: right;">96</td>
+<td style="text-align: right;">310</td>
+<td style="text-align: right;">200</td>
+<td style="text-align: right;">252</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Stable: upper row</td>
+<td style="text-align: right;">48</td>
+<td style="text-align: right;">137</td>
+<td style="text-align: right;">63</td>
+<td style="text-align: right;">23</td>
+<td style="text-align: right;">47</td>
+<td style="text-align: right;">31</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Upward (lower to upper row)</td>
+<td style="text-align: right;">14</td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">43</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">74</td>
+<td style="text-align: right;">39</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Downward (upper to lower row)</td>
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">22</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">38</td>
+<td style="text-align: right;">38</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</section>
+</section>
+<section id="notes" class="level2">
+<h2 class="anchored" data-anchor-id="notes">Notes</h2>
+<ul>
+<li><em>Self-employed professionals and large employers</em> is a small class (26 to 41 people per wave). Large employers alone are 6-11 per wave and, in ELSOC, have a lower ISEI and income than the self-employed professionals; the number of employees is approximated by the number of people supervised.</li>
+<li><em>Small business owners</em> is mostly own-account workers without employees (about 80% of the class), many in low-skilled occupations. In the vertical dimension they are in the lower row, as in Oesch’s 8-class scheme, but the independent work logic is in practice an employment-status distinction; moves into or out of it are kept apart in <code>traj_h</code>.</li>
+<li>Entries into and exits from paid work are more frequent than changes of row. They are kept apart from upward and downward mobility. <em>Stable: unemployed</em> is a small group (41 respondents): few people are unemployed at both the first and the last wave.</li>
+<li>Some horizontal moves between neighbouring logics (for example clerks and service workers) can come from coding error in the occupation, which is coded from open text in each wave.</li>
+</ul>
+</section>
+
+</main>
+<!-- /main column -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

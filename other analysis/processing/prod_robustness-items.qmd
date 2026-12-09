@@ -1,0 +1,424 @@
+---
+title: "Market justice items analysed separately (robustness check, Study 2)"
+author: "Julio César Iturra-Sanhueza"
+date: today
+format:
+  html:
+    toc: true
+    code-fold: false
+    df-print: kable
+execute:
+  warning: false
+  message: false
+editor_options:
+  chunk_output_type: console
+---
+
+## Purpose
+
+The paper uses the mean of the three market justice items (education, health, and pensions). A reviewer asked to replicate the main results for each item separately:
+
+1. **Main effect of network diversity.** Model 1 of the main regression table (fixed effects), estimated for the index and for each item.
+2. **Diversity × mobility trajectory.** The hybrid random intercept model with the interaction between within-person diversity and the mobility trajectory (Table S6), estimated for each item, and the average marginal effects (AME) of diversity in each trajectory (Figure 4).
+
+Everything else follows `00-main_analysis.Rmd`: same analytic sample (6,574 observations, 2,872 individuals), same diversity index (weighted PCA), same controls and weights. Each item is standardized (z-score) in the analytic sample, as the index is in the paper.
+
+Two further specifications treat each item as categorical (see the last sections):
+
+3. **Ordinal logit.** Multilevel cumulative logit models (`ordinal::clmm`) on the original 1-5 scale.
+4. **Linear probability model.** `lmer` on a binary indicator of support (agree or strongly agree = 1; otherwise = 0).
+
+Both use the hybrid random intercept specification, for the main effect and for the interaction with mobility trajectories. A fixed-effects ordinal logit is not identified with three waves per person (incidental parameters), so the within-person effect is the person-mean-centred term of the hybrid model.
+
+## Setup
+
+```{r setup}
+set1 <- RColorBrewer::brewer.pal(n = 8, name = "Set1")
+ggplot2::theme_set(ggplot2::theme_bw())
+ggplot2::theme_update(text = ggplot2::element_text(size = 15, family = "serif"))
+options(scipen = 999)
+if (!require("pacman")) install.packages("pacman")
+pacman::p_load(dplyr, tidyr, lme4, plm, ggplot2, ggtext, texreg)
+```
+
+## Data and analytic sample
+
+Same steps as the `prep-analysis-data` chunk of `00-main_analysis.Rmd` (exclusion of armed forces, listwise deletion on the analysis variables). The listwise deletion already requires valid answers on the three items, so the index and the items are estimated on exactly the same observations.
+
+```{r data}
+load(here::here("input/data/proc/analytic_panel_na.RData"))   # df1 (waves 1, 3, 5, 7)
+df1 <- as.data.frame(df1)
+
+militares <- df1 %>% filter(isco08_1lvl == "0000") %>% pull(id) %>% unique()
+
+vars_paper <- c("id", "time",
+  "market", "just_educ", "just_salud", "just_pension",
+  "n_total", "isei_avg", "entropy_contacts", "know_total", "crossclass", "strong_tie",
+  "sex", "age", "parenteducw1", "migrationw1", "isco_father", "partner",
+  "isei_c", "isco03_neet",
+  "mobility_cat_adj_isco3", "mobility_cat_unadj", "mobility_cat_adj_isco3b",
+  "mobility_cat_adj_isco3c", "mobility_cat_adj_isco3d", "mobility_cat_adj_egp3", "moves",
+  "ponderador02", "weights1", "atricion")
+
+d <- df1 %>%
+  filter(!id %in% militares) %>%
+  mutate(time = ola) %>%
+  select(all_of(vars_paper)) %>%
+  na.omit() %>%
+  as.data.frame()
+
+stopifnot(nrow(d) == 6574, n_distinct(d$id) == 2872)
+table(d$time)
+```
+
+## Analysis variables
+
+```{r prep}
+pca <- psych::pca(r = d %>% select(entropy_contacts, know_total, crossclass),
+                  nfactors = 1, rotate = "oblimin", scores = TRUE, missing = TRUE,
+                  cor = "cor", weight = d$ponderador02)
+d$diversityclass <- as.numeric(pca$scores)
+
+d$mobility_profile <- car::recode(as.character(d$mobility_cat_adj_isco3),
+  "c('Downward (Any to NEET)','Downward (H to L)','Downward (H to M)','Downward (M to L)')='Downward';
+   c('Upward (L to H)','Upward (L to M)','Upward (M to H)','Upward (NEET to Any)')='Upward'")
+d$mobility_profile  <- relevel(factor(d$mobility_profile), ref = "Stable: low")
+d$parenteducw1      <- factor(d$parenteducw1, ordered = FALSE)
+d$migrationw1       <- factor(d$migrationw1, ordered = FALSE)
+d$wave              <- d$time                       # numeric panel index for plm
+d$time              <- factor(d$time)
+d$diversityclass_gm <- ave(d$diversityclass, d$id, FUN = mean)
+d$diversityclass_gc <- d$diversityclass - d$diversityclass_gm
+d$partner_gm        <- ave(d$partner, d$id, FUN = mean)
+
+# Standardized outcomes: index (as in the paper) and each item
+d$market1 <- as.numeric(scale(d$market))
+d$educ1   <- as.numeric(scale(d$just_educ))
+d$salud1  <- as.numeric(scale(d$just_salud))
+d$pens1   <- as.numeric(scale(d$just_pension))
+
+outcomes <- c(market1 = "Market justice (index)",
+              educ1   = "Education",
+              salud1  = "Health",
+              pens1   = "Pensions")
+
+# Descriptives of the items in the analytic sample (original 1-5 scale)
+d %>%
+  summarise(across(c(market, just_educ, just_salud, just_pension),
+                   list(mean = mean, sd = sd))) %>%
+  pivot_longer(everything(), names_to = c("variable", ".value"), names_pattern = "(.*)_(mean|sd)") %>%
+  mutate(across(where(is.numeric), ~ round(.x, 2)))
+
+round(cor(d[, c("just_educ", "just_salud", "just_pension")]), 2)
+```
+
+## Models
+
+- **FE.** `plm` within model, `y ~ diversityclass + time + partner`, weighted (Model 1 of the main regression table).
+- **HLM.** Hybrid random intercept model, `y ~ diversityclass_gc * mobility_profile + diversityclass_gm + sex + age + parenteducw1 + migrationw1 + partner + partner_gm + time + (1|id)`, weighted, REML (Table S6).
+
+```{r models}
+ctrl <- "diversityclass_gm + sex + age + parenteducw1 + migrationw1 + partner + partner_gm + time + (1|id)"
+
+fe <- lapply(names(outcomes), function(y)
+  plm(as.formula(paste(y, "~ diversityclass + time + partner")), data = d,
+      index = c("id", "wave"), weights = weights1, model = "within"))
+names(fe) <- names(outcomes)
+
+hlm <- lapply(names(outcomes), function(y)
+  lmer(as.formula(paste(y, "~ diversityclass_gc * mobility_profile +", ctrl)),
+       data = d, weights = weights1))
+names(hlm) <- names(outcomes)
+
+# Check: the index reproduces the paper (FE: -0.065; HLM: diversity 0.091, Diversity x Stable: high -0.285)
+round(coef(fe$market1)[["diversityclass"]], 3)
+round(fixef(hlm$market1)[c("diversityclass_gc", "diversityclass_gc:mobility_profileStable: high")], 3)
+```
+
+## Table: main effect and interaction by item
+
+```{r table, results='asis'}
+var_labels <- list(
+  "diversityclass"    = "Network diversity (WE)",
+  "diversityclass_gc" = "Network diversity (WE)",
+  "diversityclass_gm" = "Network diversity (BE)",
+  "mobility_profileStable: NEET"   = "Stable: NEET (ref.=Stable: low)",
+  "mobility_profileStable: middle" = "Stable: middle",
+  "mobility_profileStable: high"   = "Stable: high",
+  "mobility_profileDownward"       = "Downward",
+  "mobility_profileUpward"         = "Upward",
+  "diversityclass_gc:mobility_profileStable: NEET"   = "Diversity × Stable: NEET",
+  "diversityclass_gc:mobility_profileStable: middle" = "Diversity × Stable: middle",
+  "diversityclass_gc:mobility_profileStable: high"   = "Diversity × Stable: high",
+  "diversityclass_gc:mobility_profileDownward"       = "Diversity × Downward",
+  "diversityclass_gc:mobility_profileUpward"         = "Diversity × Upward",
+  "partner" = "Has partner (ref.=No)",
+  "time3" = "2018 (ref.=2016)",
+  "time7" = "2023",
+  "(Intercept)" = "Constant")
+
+mod_list   <- c(fe[c("market1", "educ1", "salud1", "pens1")], hlm[c("educ1", "salud1", "pens1")])
+mod_names  <- c(outcomes, outcomes[2:4])
+tab_args <- list(
+  l = mod_list,
+  digits = 3, stars = c(0.001, 0.01, 0.05, 0.1), symbol = "†",
+  caption.above = TRUE,
+  caption = "Table SX. Network diversity, mobility trajectories, and market justice preferences: index and individual items",
+  custom.model.names = unname(mod_names),
+  custom.header = list("Fixed effects" = 1:4, "HLM: Diversity × Mobility" = 5:7),
+  custom.coef.map = var_labels,
+  custom.gof.rows = list("Controls" = c(rep("No", 4), rep("Yes", 3))),
+  include.aic = FALSE, include.bic = FALSE, include.loglik = FALSE,
+  include.rsquared = TRUE, include.adjrs = FALSE, include.nclusts = FALSE,
+  custom.note = paste0(
+    "%stars. Standard errors in parentheses. All models weighted. Each dependent variable is standardized (z-score).<br>",
+    "Fixed effects: within models (Model 1 of the main regression table) estimated for the index and for each item.<br>",
+    "HLM: hybrid random intercept models (REML), as in Table S6, estimated for each item. Controls: network diversity (BE), sex, age, ",
+    "parental education, migration status, partner (CM), and wave.<br>",
+    "WE = within-person (person-mean centred); BE = between-person (person mean). N = 6,574 observations, 2,872 individuals."))
+
+do.call(screenreg, tab_args[setdiff(names(tab_args), "symbol")])
+do.call(htmlreg, c(tab_args, list(file = here::here("other analysis/output/tables/table_items_market_justice.html"))))
+```
+
+## AME of diversity (WE) by mobility trajectory
+
+The AME in each trajectory is the within-person slope of diversity in that group: the main term plus the corresponding interaction (linear combination, delta-method standard errors). The index is included for comparison with Figure 4.
+
+```{r ame}
+ame_lc <- function(m, w) {
+  b <- fixef(m); V <- as.matrix(vcov(m))
+  L <- setNames(rep(0, length(b)), names(b)); L[names(w)] <- unlist(w)
+  est <- sum(L * b); se <- sqrt(drop(t(L) %*% V %*% L))
+  data.frame(AME = est, SE = se, lo = est - 1.96 * se, hi = est + 1.96 * se, p = 2 * pnorm(-abs(est / se)))
+}
+profiles <- c("Stable: NEET", "Stable: low", "Stable: middle", "Downward", "Upward", "Stable: high")
+ame_profile <- function(m) {
+  do.call(rbind, lapply(profiles, function(k) {
+    w <- list(diversityclass_gc = 1)
+    if (k != "Stable: low") w[[paste0("diversityclass_gc:mobility_profile", k)]] <- 1
+    cbind(mobility_profile = k, ame_lc(m, w))
+  }))
+}
+
+ame_all <- bind_rows(lapply(names(outcomes), function(y)
+  cbind(outcome = outcomes[[y]], ame_profile(hlm[[y]]))))
+ame_all$outcome          <- factor(ame_all$outcome, levels = outcomes)
+ame_all$mobility_profile <- factor(ame_all$mobility_profile, levels = profiles)
+
+# Check: the index reproduces Figure 4 (Stable: high -0.194)
+stopifnot(round(ame_all$AME[ame_all$outcome == outcomes[["market1"]] & ame_all$mobility_profile == "Stable: high"], 3) == -0.194)
+
+ame_wide <- ame_all %>%
+  mutate(stars = cut(p, c(-Inf, 0.001, 0.01, 0.05, 0.1, Inf), c("***", "**", "*", "†", "")),
+         cell  = sprintf("%.3f%s (%.3f)", AME, stars, SE)) %>%
+  select(mobility_profile, outcome, cell) %>%
+  pivot_wider(names_from = outcome, values_from = cell)
+ame_wide
+
+ame_wide %>%
+  knitr::kable(format = "html", col.names = c("Mobility trajectory", levels(ame_all$outcome)),
+               caption = "Table SX. Average marginal effect of network diversity (WE) by mobility trajectory: index and individual items",
+               align = "lcccc") %>%
+  kableExtra::kable_classic(html_font = "serif", full_width = FALSE) %>%
+  kableExtra::add_header_above(c(" " = 2, "Items" = 3)) %>%
+  kableExtra::footnote(general = paste(
+    "AME (standard error). *** p < 0.001; ** p < 0.01; * p < 0.05; † p < 0.1.",
+    "Within-person slope of network diversity in each trajectory, from the weighted hybrid random intercept models",
+    "(HLM: Diversity × Mobility). Delta-method standard errors. Dependent variables standardized (z-score)."),
+    general_title = "Note:", footnote_as_chunk = TRUE) %>%
+  kableExtra::save_kable(file = here::here("other analysis/output/tables/table_items_ame.html"))
+```
+
+```{r plot-ame, fig.width=10, fig.height=7}
+ggplot(ame_all, aes(x = mobility_profile, y = AME, color = outcome, shape = outcome)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_pointrange(aes(ymin = lo, ymax = hi), position = position_dodge(width = 0.7), size = 0.4) +
+  scale_color_manual(values = c("black", set1[1], set1[2], set1[3])) +
+  coord_flip() +
+  labs(x = NULL, y = "AME of network diversity (WE)", color = NULL, shape = NULL,
+       caption = paste0("*Note*: 95% CIs. Weighted hybrid random intercept models (HLM). N = ",
+                        format(nobs(hlm$market1), big.mark = ","),
+                        " observations.<br>Each dependent variable is standardized (z-score).")) +
+  theme(plot.caption = element_markdown(hjust = 1, size = 11, family = "serif"),
+        legend.position = "bottom", panel.grid.minor = element_blank())
+
+ggsave(plot = last_plot(), filename = "figureS_items_ame.png", path = here::here("other analysis/output/images"),
+       width = 1.5, height = 1, scale = 15, device = "png", units = "cm", dpi = "retina")
+```
+
+## Ordinal and binary specifications
+
+### Outcomes
+
+- **Ordinal.** Each item on its original scale (1 = strongly disagree, ..., 5 = strongly agree), as an ordered factor.
+- **Binary.** Support = 1 if the respondent agrees or strongly agrees (4 or 5); 0 otherwise.
+
+```{r outcomes-cat}
+items     <- c(educ = "Education", salud = "Health", pens = "Pensions")
+item_vars <- c(educ = "just_educ", salud = "just_salud", pens = "just_pension")
+for (k in names(items)) {
+  d[[paste0(k, "_ord")]] <- factor(d[[item_vars[[k]]]], levels = 1:5, ordered = TRUE)
+  d[[paste0(k, "_bin")]] <- as.numeric(d[[item_vars[[k]]]] >= 4)
+}
+
+# Distribution of each item and share of support by wave (unweighted)
+sapply(item_vars, function(v) round(prop.table(table(factor(d[[v]], levels = 1:5))), 3))
+d %>%
+  group_by(time) %>%
+  summarise(across(ends_with("_bin"), mean)) %>%
+  mutate(across(where(is.numeric), ~ round(.x, 3)))
+```
+
+### Models
+
+Same right-hand side as before. *Main effect*: `diversityclass_gc + mobility_profile + controls`. *Interaction*: `diversityclass_gc * mobility_profile + controls`. Controls: diversity (BE), sex, age, parental education, migration status, partner, partner (CM), wave, and a random intercept for individuals. All models are weighted (`weights1`, mean = 1, used as likelihood weights in `clmm`). The ordinal models use the Laplace approximation.
+
+```{r models-cat}
+rhs_main <- paste("diversityclass_gc + mobility_profile +", ctrl)
+rhs_int  <- paste("diversityclass_gc * mobility_profile +", ctrl)
+
+fit_clmm <- function(y, rhs) ordinal::clmm(as.formula(paste(y, "~", rhs)), data = d,
+                                           weights = weights1, link = "logit")
+fit_lpm  <- function(y, rhs) lmer(as.formula(paste(y, "~", rhs)), data = d, weights = weights1)
+
+clmm_main <- lapply(names(items), function(k) fit_clmm(paste0(k, "_ord"), rhs_main))
+clmm_int  <- lapply(names(items), function(k) fit_clmm(paste0(k, "_ord"), rhs_int))
+lpm_main  <- lapply(names(items), function(k) fit_lpm(paste0(k, "_bin"), rhs_main))
+lpm_int   <- lapply(names(items), function(k) fit_lpm(paste0(k, "_bin"), rhs_int))
+names(clmm_main) <- names(clmm_int) <- names(lpm_main) <- names(lpm_int) <- names(items)
+
+# Convergence of the ordinal models (max |gradient| and condition number of the Hessian)
+sapply(c(main = clmm_main, int = clmm_int), function(m) c(max_grad = max(abs(m$gradient)), cond_H = m$condHess))
+```
+
+### Tables
+
+```{r tables-cat, results='asis'}
+labels_cat <- var_labels[setdiff(names(var_labels), "diversityclass")]
+note_cat <- paste0(
+  "Controls: network diversity (BE), sex, age, parental education, migration status, partner (CM), and wave. ",
+  "All models weighted. WE = within-person (person-mean centred); BE = between-person (person mean). ",
+  "N = 6,574 observations, 2,872 individuals.")
+
+args_clmm <- list(
+  l = c(clmm_main, clmm_int),
+  digits = 3, stars = c(0.001, 0.01, 0.05, 0.1), symbol = "†", caption.above = TRUE,
+  caption = "Table SX. Multilevel ordinal logit models for each market justice item",
+  custom.model.names = rep(unname(items), 2),
+  custom.header = list("Main effect" = 1:3, "Diversity × Mobility" = 4:6),
+  custom.coef.map = labels_cat,
+  custom.gof.rows = list("Controls" = rep("Yes", 6)),
+  include.aic = FALSE, include.bic = FALSE, include.loglik = FALSE,
+  custom.note = paste0("%stars. Log-odds; standard errors in parentheses. Hybrid random intercept cumulative logit models ",
+                       "(ordinal::clmm, Laplace approximation). Outcomes on the original 1-5 scale; positive coefficients ",
+                       "indicate stronger agreement with market justice. Thresholds not shown.<br>", note_cat))
+
+args_lpm <- list(
+  l = c(lpm_main, lpm_int),
+  digits = 3, stars = c(0.001, 0.01, 0.05, 0.1), symbol = "†", caption.above = TRUE,
+  caption = "Table SX. Multilevel linear probability models for support of each market justice item",
+  custom.model.names = rep(unname(items), 2),
+  custom.header = list("Main effect" = 1:3, "Diversity × Mobility" = 4:6),
+  custom.coef.map = labels_cat,
+  custom.gof.rows = list("Controls" = rep("Yes", 6)),
+  include.aic = FALSE, include.bic = FALSE, include.loglik = FALSE,
+  custom.note = paste0("%stars. Standard errors in parentheses. Hybrid random intercept linear probability models (lmer, REML). ",
+                       "Outcome: 1 = agree or strongly agree; 0 = otherwise.<br>", note_cat))
+
+do.call(screenreg, args_clmm[setdiff(names(args_clmm), "symbol")])
+do.call(screenreg, args_lpm[setdiff(names(args_lpm), "symbol")])
+do.call(htmlreg, c(args_clmm, list(file = here::here("other analysis/output/tables/table_items_clmm.html"))))
+do.call(htmlreg, c(args_lpm,  list(file = here::here("other analysis/output/tables/table_items_lpm.html"))))
+```
+
+### AME of diversity (WE) on the probability of support
+
+To compare the two specifications on the same scale, the effects are expressed as the change in the probability of support (agree or strongly agree) for a one standard deviation increase in network diversity.
+
+- **LPM.** The coefficients are already on the probability scale. The AME in each trajectory is the main term plus the interaction, as above.
+- **Ordinal logit.** Pr(support) = Pr(Y ≥ 4) = logistic(η − θ<sub>3|4</sub>). Its derivative with respect to diversity is the logistic density at η − θ<sub>3|4</sub> times the slope of diversity in the respondent's trajectory. The AME averages this derivative over the observations in each trajectory (or over the whole sample for the main-effect model), with the random intercept set to zero. Delta-method standard errors with a numerical Jacobian.
+
+```{r ame-cat}
+ame_clmm <- function(m, interaction, cut = "3|4") {
+  X   <- model.matrix(lme4::nobars(m$formula), d)[, -1, drop = FALSE]
+  par <- coef(m)
+  stopifnot(all(colnames(X) %in% names(par)))
+  V   <- as.matrix(vcov(m))[names(par), names(par)]
+  grp <- as.character(d$mobility_profile)
+  f <- function(p) {
+    dens  <- dlogis(drop(X %*% p[colnames(X)]) - p[[cut]])
+    slope <- rep(p[["diversityclass_gc"]], nrow(X))
+    if (!interaction) return(c(All = mean(dens * slope)))
+    for (k in setdiff(profiles, "Stable: low"))
+      slope[grp == k] <- slope[grp == k] + p[[paste0("diversityclass_gc:mobility_profile", k)]]
+    sapply(profiles, function(k) mean(dens[grp == k] * slope[grp == k]))
+  }
+  est <- f(par)
+  J   <- numDeriv::jacobian(f, par)
+  se  <- sqrt(diag(J %*% V %*% t(J)))
+  data.frame(mobility_profile = names(est), AME = est, SE = se,
+             lo = est - 1.96 * se, hi = est + 1.96 * se, p = 2 * pnorm(-abs(est / se)))
+}
+
+all_label   <- "All (main effect)"
+row_levels  <- c(all_label, profiles)
+model_label <- c(clmm = "Ordinal logit", lpm = "LPM")
+
+ame_cat <- bind_rows(lapply(names(items), function(k) bind_rows(
+  cbind(item = items[[k]], model = model_label[["clmm"]], ame_clmm(clmm_main[[k]], interaction = FALSE)),
+  cbind(item = items[[k]], model = model_label[["clmm"]], ame_clmm(clmm_int[[k]],  interaction = TRUE)),
+  cbind(item = items[[k]], model = model_label[["lpm"]],
+        cbind(mobility_profile = "All", ame_lc(lpm_main[[k]], list(diversityclass_gc = 1)))),
+  cbind(item = items[[k]], model = model_label[["lpm"]], ame_profile(lpm_int[[k]])))))
+ame_cat$mobility_profile[ame_cat$mobility_profile == "All"] <- all_label
+ame_cat$mobility_profile <- factor(ame_cat$mobility_profile, levels = row_levels)
+ame_cat$item  <- factor(ame_cat$item, levels = items)
+ame_cat$model <- factor(ame_cat$model, levels = model_label)
+
+ame_cat_wide <- ame_cat %>%
+  mutate(stars = cut(p, c(-Inf, 0.001, 0.01, 0.05, 0.1, Inf), c("***", "**", "*", "†", "")),
+         cell  = sprintf("%.3f%s (%.3f)", AME, stars, SE)) %>%
+  arrange(item, model) %>%
+  select(mobility_profile, item, model, cell) %>%
+  pivot_wider(names_from = c(item, model), values_from = cell, names_sep = " | ") %>%
+  arrange(mobility_profile)
+ame_cat_wide
+
+ame_cat_wide %>%
+  knitr::kable(format = "html", col.names = c("Mobility trajectory", rep(unname(model_label), 3)),
+               caption = "Table SX. Average marginal effect of network diversity (WE) on the probability of supporting market justice, by item and mobility trajectory",
+               align = "lcccccc") %>%
+  kableExtra::kable_classic(html_font = "serif", full_width = FALSE) %>%
+  kableExtra::add_header_above(c(" " = 1, "Education" = 2, "Health" = 2, "Pensions" = 2)) %>%
+  kableExtra::pack_rows("Main-effect models", 1, 1) %>%
+  kableExtra::pack_rows("Diversity × Mobility models", 2, 7) %>%
+  kableExtra::footnote(general = paste(
+    "AME (standard error) on the probability of support (agree or strongly agree).",
+    "*** p < 0.001; ** p < 0.01; * p < 0.05; † p < 0.1.",
+    "Ordinal logit: weighted hybrid random intercept cumulative logit models; derivative of Pr(Y ≥ 4) averaged over",
+    "the observations in each trajectory, random intercept set to zero, delta-method standard errors.",
+    "LPM: weighted hybrid random intercept linear probability models; main term plus interaction."),
+    general_title = "Note:", footnote_as_chunk = TRUE) %>%
+  kableExtra::save_kable(file = here::here("other analysis/output/tables/table_items_ame_prob.html"))
+```
+
+```{r plot-ame-cat, fig.width=12, fig.height=7}
+ggplot(ame_cat, aes(x = mobility_profile, y = AME, color = model, shape = model)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_pointrange(aes(ymin = lo, ymax = hi), position = position_dodge(width = 0.6), size = 0.4) +
+  scale_color_manual(values = c("black", set1[2])) +
+  scale_x_discrete(limits = rev(row_levels)) +
+  facet_wrap(~ item) +
+  coord_flip() +
+  labs(x = NULL, y = "AME of network diversity (WE) on Pr(support)", color = NULL, shape = NULL,
+       caption = paste0("*Note*: 95% CIs. Weighted hybrid random intercept models. N = ",
+                        format(nobs(lpm_int[[1]]), big.mark = ","), " observations. ",
+                        "Support = agree or strongly agree.<br>Ordinal logit: derivative of Pr(Y ≥ 4), random intercept set to zero. ",
+                        "LPM: linear probability model.")) +
+  theme(plot.caption = element_markdown(hjust = 1, size = 11, family = "serif"),
+        legend.position = "bottom", panel.grid.minor = element_blank())
+
+ggsave(plot = last_plot(), filename = "figureS_items_ame_prob.png", path = here::here("other analysis/output/images"),
+       width = 2, height = 1.1, scale = 15, device = "png", units = "cm", dpi = "retina")
+```

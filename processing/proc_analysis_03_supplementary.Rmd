@@ -1,0 +1,881 @@
+---
+title: "Analysis 03 - Supplementary and robustness analyses"
+date: "`r format(Sys.time(), '%A %d %B %Y %X')`"
+output: 
+  html_document: 
+    toc: yes
+    code_folding: hide
+    toc_float: 
+      collapsed: true
+      smooth_scroll: false
+      number_sections: true
+editor_options: 
+  chunk_output_type: console
+---
+
+<!-- Reads analytic_panel_*.RData; writes output/tables/tableS*.html, table_random_slopes.html -->
+
+## Robust cross-lagged SEM
+
+```{r lavaan-crosslag}
+pacman::p_load(dplyr, tidyr, purrr, sjmisc, lme4, plm, panelr, estimatr, ordinal, 
+               marginaleffects, MLMusingR, correlation, 
+               ggplot2, ggExtra, ggalluvial, ggtext, sjPlot, broom,lavaan,
+               texreg, knitr, kableExtra)
+load(file = here::here("input/data/proc/analytic_panel_listwise.RData"));paneldata137 <- paneldata
+load(file = here::here("input/data/proc/analytic_panel_na.RData")); paneldata <- df1 
+
+paneldata137 <- paneldata137 %>% group_by(id) %>% mutate(n_obs=n())
+
+# Network diversity for longitudinal analysis
+pca_fit_v10 <- 
+  psych::principal(r = as.data.frame(paneldata137) %>% 
+                     select("entropy_contacts","know_total","crossclass"),
+                   nfactors = 1,rotate = "varimax",scores = T,missing = T, 
+                   cor = "cor",weight = paneldata137$weights1)
+paneldata137$diversityclass <- as.numeric(pca_fit_v10$scores)
+
+widepaneldata <- panelr::widen_panel(paneldata137,separator = "_w")
+
+widepaneldata %>% select(diversityclass_w1,diversityclass_w3,diversityclass_w7) %>% correlation() %>% summary
+widepaneldata %>% select(market_w1,market_w3,market_w7,diversityclass_w1,diversityclass_w3,diversityclass_w7)
+
+library(lavaan)
+
+data_w1w3 <- widepaneldata %>% select(know_total_w1,know_total_w3,entropy_contacts_w1,entropy_contacts_w3,
+                                      just_educ_w1,just_educ_w3,
+                                      just_salud_w1,just_salud_w3,
+                                      just_pension_w1,just_pension_w3,
+                                      weights1_w1,weights1_w3, ponderador02_w3
+                                      ) %>% na.omit()
+
+data_w1w3w7 <- widepaneldata %>% select(know_total_w1,know_total_w3,know_total_w7,
+                                        entropy_contacts_w1,entropy_contacts_w3,entropy_contacts_w7,
+                                      just_educ_w1,just_educ_w3,just_educ_w7,
+                                      just_salud_w1,just_salud_w3,just_salud_w7,
+                                      just_pension_w1,just_pension_w3,just_pension_w7,
+                                      weights1_w7,ponderador02_w7
+                                      ) %>% na.omit()
+
+# market =~ just_educ + just_salud + just_pension # this is the latent variable for market justice, all indicators all ordered
+# diversityclass =~ know_total + entropy_contacts # this is the latent variable for network diversity indicators are numeric
+
+# _w1 =  wave 1
+# _w2 =  wave 3
+# _w7 =  wave 7
+
+# ===== Model specification with method factor =====
+m_clpm_w1w3_method <- '
+  ##############################################
+  # 1) Measurement: equal loadings across waves
+  ##############################################
+  market_w1 =~ l1*just_educ_w1 + l2*just_salud_w1 + l3*just_pension_w1
+  market_w3 =~ l1*just_educ_w3 + l2*just_salud_w3 + l3*just_pension_w3
+
+  diversity_w1 =~ k1*know_total_w1 + e1*entropy_contacts_w1
+  diversity_w3 =~ k1*know_total_w3 + e1*entropy_contacts_w3
+
+  market_w1   ~ 0*1
+  diversity_w1~ 0*1
+
+  ##############################################
+  # 2) Structural: autoregression + cross-lags
+  ##############################################
+  market_w3    ~ b11*market_w1    + d_x2y*diversity_w1  
+  diversity_w3 ~ a11*diversity_w1 + c_y2x*market_w1  
+
+  ##############################################
+  # 3) Same-wave latent covariances
+  ##############################################
+  market_w1 ~~ diversity_w1
+  market_w3 ~~ diversity_w3
+
+  ##############################################
+  # 4) Temporal item residual covariances
+  ##############################################
+  just_educ_w1    ~~ just_educ_w3
+  just_salud_w1   ~~ just_salud_w3
+  just_pension_w1 ~~ just_pension_w3
+
+  know_total_w1       ~~ know_total_w3
+  entropy_contacts_w1 ~~ entropy_contacts_w3
+
+  ##############################################
+  # 5) Common-method factor (broad CMV)
+  ##############################################
+  method =~ 
+      1*just_educ_w1 + 1*just_salud_w1 + 1*just_pension_w1 +
+      1*just_educ_w3 + 1*just_salud_w3 + 1*just_pension_w3 +
+      1*know_total_w1 + 1*entropy_contacts_w1 +
+      1*know_total_w3 + 1*entropy_contacts_w3
+
+  # Orthogonality to substantive factors
+  method ~~ 0*market_w1 + 0*market_w3 + 0*diversity_w1 + 0*diversity_w3
+'
+
+ordered_items <- c(
+  "just_educ_w1","just_educ_w3","just_educ_w7",
+  "just_salud_w1","just_salud_w3","just_salud_w7",
+  "just_pension_w1","just_pension_w3","just_pension_w7"
+)
+
+# ===== Estimation (WLSMV with ordered market items) =====
+fit_method_w1w3 <- sem(
+  m_clpm_w1w3_method,
+  data              = data_w1w3w7,
+  estimator         = "WLSMV",
+  ordered           = ordered_items,sampling.weights = "weights1_w7"
+)
+
+summary(fit_method_w1w3, fit.measures = TRUE, standardized = TRUE)
+
+# A) Three‑wave CLPM with method factor----------------------------------------
+ordered_items <- c(
+  "just_educ_w1","just_educ_w3","just_educ_w7",
+  "just_salud_w1","just_salud_w3","just_salud_w7",
+  "just_pension_w1","just_pension_w3","just_pension_w7"
+)
+
+m_clpm_w1w3w7_method <- '
+  ################################################
+  # 1) Measurement: equal loadings across waves
+  ################################################
+  # Market justice (ordered)
+  market_w1 =~ l1*just_educ_w1   + l2*just_salud_w1   + l3*just_pension_w1
+  market_w3 =~ l1*just_educ_w3   + l2*just_salud_w3   + l3*just_pension_w3
+  market_w7 =~ l1*just_educ_w7   + l2*just_salud_w7   + l3*just_pension_w7
+
+  # Network diversity (numeric)
+  diversity_w1 =~ k1*know_total_w1       + e1*entropy_contacts_w1
+  diversity_w3 =~ k1*know_total_w3       + e1*entropy_contacts_w3
+  diversity_w7 =~ k1*know_total_w7       + e1*entropy_contacts_w7
+
+  # Identification: fix baseline latent means
+  market_w1    ~ 0*1
+  diversity_w1 ~ 0*1
+
+  ################################################
+  # 2) Structural: autoregression + cross-lags
+  #    (NON-STATIONARY: 1→3 vs 3→7 differ)
+  ################################################
+  # 1 → 3
+  market_w3    ~ b13*market_w1    + d13*diversity_w1
+  diversity_w3 ~ a13*diversity_w1 + c13*market_w1
+
+  # 3 → 7
+  market_w7    ~ b37*market_w3    + d37*diversity_w3
+  diversity_w7 ~ a37*diversity_w3 + c37*market_w3
+
+  ################################################
+  # 3) Same-wave latent covariances
+  ################################################
+  market_w1 ~~ diversity_w1
+  market_w3 ~~ diversity_w3
+  market_w7 ~~ diversity_w7
+
+  ################################################
+  # 4) Temporal item residual covariances
+  #    (same indicator across waves)
+  ################################################
+  # Market items (ordered)
+  just_educ_w1    ~~ just_educ_w3
+  just_educ_w3    ~~ just_educ_w7
+  just_salud_w1   ~~ just_salud_w3
+  just_salud_w3   ~~ just_salud_w7
+  just_pension_w1 ~~ just_pension_w3
+  just_pension_w3 ~~ just_pension_w7
+
+  # Diversity items (numeric)
+  know_total_w1       ~~ know_total_w3
+  know_total_w3       ~~ know_total_w7
+  entropy_contacts_w1 ~~ entropy_contacts_w3
+  entropy_contacts_w3 ~~ entropy_contacts_w7
+
+  ################################################
+  # 5) Common-method factor (broad CMV)
+  #    Unit loadings; orthogonal to trait factors
+  ################################################
+  method =~ 
+      1*just_educ_w1    + 1*just_salud_w1    + 1*just_pension_w1 +
+      1*just_educ_w3    + 1*just_salud_w3    + 1*just_pension_w3 +
+      1*just_educ_w7    + 1*just_salud_w7    + 1*just_pension_w7 +
+      1*know_total_w1   + 1*entropy_contacts_w1 +
+      1*know_total_w3   + 1*entropy_contacts_w3 +
+      1*know_total_w7   + 1*entropy_contacts_w7
+
+  method ~~ 0*market_w1 + 0*market_w3 + 0*market_w7 +
+            0*diversity_w1 + 0*diversity_w3 + 0*diversity_w7
+'
+fit_method_w1w3w7 <- sem(
+  m_clpm_w1w3w7_method,
+  data              = data_w1w3w7,
+  estimator         = "WLSMV",
+  ordered           = ordered_items,sampling.weights = "weights1_w7"
+  # WLSMV handles missing via pairwise-present;
+  # if you prefer FIML, treat Likert as continuous (see note below)
+)
+
+summary(fit_method_w1w3w7, fit.measures = TRUE, standardized = TRUE)
+
+# Custom labels for screenreg() -> custom.coef.map =
+clpm_coef_labels <- list(
+  # --- W1 -> W3 ---
+  "market_w3 ~ market_w1"      = "Stability: Market (W1 → W3)",
+  "market_w7 ~ market_w3"      = "Stability: Market (W3 → W7)",
+  "diversity_w3 ~ diversity_w1"= "Stability: Diversity (W1 → W3)",
+  "diversity_w7 ~ diversity_w3"= "Stability: Diversity (W3 → W7)",
+  "diversity_w3 ~ market_w1"   = "Cross-lag: Market (W1) → Diversity (W3)",
+  "market_w3 ~ diversity_w1"   = "Cross-lag: Diversity (W1) → Market (W3)",
+  "diversity_w7 ~ market_w3"   = "Cross-lag: Market (W3) → Diversity (W7)",
+  "market_w7 ~ diversity_w3"   = "Cross-lag: Diversity (W3) → Market (W7)"
+)
+
+screenreg(list(fit_method_w1w3,fit_method_w1w3w7),digits = 3,single.row = F,
+          custom.coef.map = clpm_coef_labels
+)
+```
+
+## Robust lagged first differences
+
+```{r plm-crosslag}
+pacman::p_load(dplyr, tidyr, purrr, sjmisc, lme4, plm, panelr, estimatr, ordinal, 
+               marginaleffects, MLMusingR, correlation, 
+               ggplot2, ggExtra, ggalluvial, ggtext, sjPlot, broom, 
+               texreg, knitr, kableExtra)
+load(file = here::here("input/data/proc/analytic_panel_listwise.RData"));paneldata137 <- paneldata
+load(file = here::here("input/data/proc/analytic_panel_na.RData")); paneldata <- df1 
+
+militares<- paneldata137 %>% filter(isco08_1lvl=="0000")
+# Select variables for analysis
+paneldata137 <- paneldata137 %>% 
+  filter(!id %in% militares$id) %>%
+  select(id,time,
+         market,just_educ,just_salud,just_pension, # full information on Y
+         n_total,isei_avg,entropy_contacts,know_total,crossclass,strong_tie, # full information on X
+         sex,age,parenteducw1,migrationw1,isco_father,partner, # Controls
+         isei_c,isco03_neet, # Rs occupation (O)
+         mobility_cat_adj_isco3,mobility_cat_adj_isco3b,mobility_cat_adj_isco3c, # Mobility (s)
+         ponderador02,weights1,atricion) %>% 
+  na.omit()
+# Network diversity for longitudinal analysis
+pca_fit_v10 <- 
+  psych::principal(r = as.data.frame(paneldata137) %>% 
+                     select("entropy_contacts","know_total","crossclass"),
+                   nfactors = 1,rotate = "varimax",scores = T,missing = T, 
+                   cor = "cor",weight = paneldata137$weights1)
+paneldata137$diversityclass <- as.numeric(pca_fit_v10$scores)
+
+paneldata137$mobility_profile <-car::recode(
+  paneldata137$mobility_cat_adj_isco3,
+  "c('Downward (Any to NEET)',
+    'Downward (H to L)',
+    'Downward (H to M)',
+    'Downward (M to L)') = 'Downward';
+  c('Upward (L to H)',
+    'Upward (L to M)',
+    'Upward (M to H)',
+    'Upward (NEET to Any)') = 'Upward'
+  "
+)
+
+paneldata137$parenteducw1 <- factor(paneldata137$parenteducw1,ordered = F)
+paneldata137$migrationw1 <- factor(paneldata137$migrationw1,ordered = F)
+paneldata137$mobility_profile <- relevel(paneldata137$mobility_profile,ref = "Stable: low")
+
+paneldata137$time<- car::recode(paneldata137$time,recodes = "3=2;7=3",as.factor = T)
+
+df_fixed<- paneldata137 %>%filter(time==1) %>%  select(id,agew1=age,-time)
+
+paneldata137 <- left_join(paneldata137,df_fixed,by='id')
+paneldata137$time<- as.numeric(as.factor(paneldata137$time))
+
+paneldata137 <- paneldata137 %>% group_by(id) %>% mutate(n_obs=n())
+paneldata137_balanced <- paneldata137 %>% filter(n_obs==3)
+
+haven::write_dta(data = as.data.frame(paneldata137_balanced),path = here::here("input/data/proc/df1_panelV2.dta"))
+
+# * IMPORTANTE: USAR CLUSTER SE AT THE LEVEL OF RESPONDENTS FOR ALL MODELS
+# * First set: Table 1, models 1 and 4
+
+cl_1 <- plm(diversityclass ~ lag(diversityclass) +
+lag(market) + factor(time)+ sex + agew1 ,  data=paneldata137_balanced,
+index = c("id", "time"), model = "pooling")
+
+cl_2 <- plm(market ~ lag(market) +
+lag(diversityclass)+ factor(time)+ sex + agew1 ,  data=paneldata137_balanced,
+index = c("id", "time"), model = "pooling")
+
+# Lagged first-difference Y~X and X~Y 
+
+cl_3 <- plm(diversityclass ~ lag(market) + factor(time) + lag(partner),
+data=paneldata137_balanced,
+index = c("id", "time"), model = "fd")
+
+cl_4 <- plm(market ~ lag(diversityclass) + factor(time)+ lag(partner),
+data=paneldata137_balanced,
+index = c("id", "time"), model = "fd")
+
+cl_5 <- plm(diversityclass ~ lag(market) + market + factor(time)+ lag(partner),
+data=paneldata137_balanced,
+index = c("id", "time"), model = "fd")
+
+cl_6 <- plm(market ~ lag(diversityclass) + diversityclass + factor(time)+ lag(partner) + partner,
+data=paneldata137_balanced,
+index = c("id", "time"), model = "fd")
+
+cl_7 <- plm(market ~ diversityclass + factor(time)+ lag(partner) + lag(age) + partner +age,
+data=paneldata137_balanced,
+index = c("id", "time"), model = "within",effect = "individual")
+noweights<- list(cl_3,cl_4,cl_5,cl_6)
+
+robse_cl_1 <- sqrt(diag(vcovHC(cl_1, type="HC0",cluster="group")))
+robse_cl_2 <- sqrt(diag(vcovHC(cl_2, type="HC0",cluster="group")))
+robse_cl_3 <- sqrt(diag(vcovHC(cl_3, type="HC0",cluster="group")))
+robse_cl_4 <- sqrt(diag(vcovHC(cl_4, type="HC0",cluster="group")))
+robse_cl_5 <- sqrt(diag(vcovHC(cl_5, type="HC0",cluster="group")))
+robse_cl_6 <- sqrt(diag(vcovHC(cl_6, type="HC0",cluster="group")))
+
+pval_cl_1 <- (1 - pnorm(abs(coef(cl_1))/robse_cl_1))*2
+pval_cl_2 <- (1 - pnorm(abs(coef(cl_2))/robse_cl_2))*2
+pval_cl_3 <- (1 - pnorm(abs(coef(cl_3))/robse_cl_3))*2
+pval_cl_4 <- (1 - pnorm(abs(coef(cl_4))/robse_cl_4))*2
+pval_cl_5 <- (1 - pnorm(abs(coef(cl_5))/robse_cl_5))*2
+pval_cl_6 <- (1 - pnorm(abs(coef(cl_6))/robse_cl_6))*2
+
+stargazer::stargazer(list(cl_3,cl_4,cl_5,cl_6),digits = 3,type = "text") 
+
+screenreg(noweights,digits = 3)
+
+var_labels_lags <- list(
+  "lag(market)" = "Δ Market justice ₜ₋₁",
+  "lag(diversityclass)" = "Δ Network diversity ₜ₋₁",
+  "market" = "Δ Market justice",
+  "diversityclass" = "Δ Network diversity"  
+  )
+
+htmlreg(noweights,digits = 4,
+          custom.header = list("Outcome"=1:4),
+          custom.model.names = c("Network<br>Diversity","Market<br>justice","Network<br>Diversity","Market<br>justice"),
+          override.se = list(robse_cl_3,robse_cl_4, robse_cl_5, robse_cl_6),
+          override.pvalues = list(pval_cl_3,pval_cl_4, pval_cl_5,pval_cl_6),
+          custom.coef.map = var_labels_lags,
+  caption.above = T,
+  caption = "Table : Lagged first difference linear panel regression for market justice preferences and network diversity",
+  stars = c(0.001, 0.01, 0.05, 0.1),
+  include.ci = FALSE,
+  omit.coef = "(Intercept)|(time)",
+  custom.gof.rows =  list(
+    "Individual FE" = c("Yes","Yes","Yes","Yes"),
+    "Time FE" = c("Yes","Yes","Yes","Yes")
+  ),
+  include.rsquared = F,
+  include.adjrs = F,
+  file = here::here("output/tables/tableS00005.html"),
+  custom.note = "%stars; Standard errors in parentheses."          
+          )
+
+
+upward <- plm(market ~ lag(diversityclass) + diversityclass + factor(time)+ lag(partner) + partner,
+data=paneldata137_balanced,
+index = c("id", "time"), model = "fd",subset = mobility_profile=="Upward")
+
+downward <- plm(market ~ lag(diversityclass) + diversityclass + factor(time)+ lag(partner) + partner,
+data=paneldata137_balanced,
+index = c("id", "time"), model = "fd",subset = mobility_profile=="Downward")
+
+stable_high <- plm(market ~ lag(diversityclass) + diversityclass + factor(time)+ lag(partner) + partner,
+data=paneldata137_balanced,
+index = c("id", "time"), model = "fd",subset = mobility_profile=="Stable: high")
+
+
+stable_low <- plm(market ~ lag(diversityclass) + diversityclass + factor(time)+ lag(partner) + partner,
+data=paneldata137_balanced,
+index = c("id", "time"), model = "fd",subset = mobility_profile=="Stable: low")
+
+stable_mid <- plm(market ~ lag(diversityclass) + diversityclass + factor(time)+ lag(partner) + partner,
+data=paneldata137_balanced,
+index = c("id", "time"), model = "fd",subset = mobility_profile=="Stable: middle")
+
+stable_neet <- plm(market ~ lag(diversityclass) + diversityclass + factor(time)+ lag(partner) + partner,
+data=paneldata137_balanced,
+index = c("id", "time"), model = "fd",subset = mobility_profile=="Stable: NEET")
+
+
+X_S <- plm(market ~ lag(diversityclass) + diversityclass*mobility_profile + factor(time)+ lag(partner) + partner,
+data=paneldata137_balanced,
+index = c("id", "time"), model = "fd")
+
+
+screenreg(list(upward,downward,stable_high,stable_mid,stable_low,stable_neet))
+
+```
+
+
+## Robustness for different network diversity measures
+
+```{r tableS05}
+pacman::p_load(dplyr, tidyr, purrr, sjmisc, lme4, plm, panelr, estimatr, ordinal, 
+               marginaleffects, MLMusingR, correlation, 
+               ggplot2, ggExtra, ggalluvial, ggtext, sjPlot, broom, 
+               texreg, knitr, kableExtra)
+load(file = here::here("input/data/proc/analytic_panel_listwise.RData"));paneldata137 <- paneldata
+load(file = here::here("input/data/proc/analytic_panel_na.RData")); paneldata <- df1 
+
+militares<- paneldata137 %>% filter(isco08_1lvl=="0000")
+# Select variables for analysis
+paneldata137 <- paneldata137 %>% 
+  filter(!id %in% militares$id) %>%
+  select(id,time,
+         market,just_educ,just_salud,just_pension, # full information on Y
+         n_total,isei_avg,entropy_contacts,know_total,crossclass,strong_tie, # full information on X
+         iqvclass,sd_isei,isei_range,
+         scaleup1,scaleup2,scaleup3,
+         sex,age,parenteducw1,migrationw1,isco_father,partner, # Controls
+         isei_c,isco03_neet, # Rs occupation (O)
+         mobility_cat_adj_isco3,mobility_cat_adj_isco3b,mobility_cat_adj_isco3c, # Mobility (s)
+         ponderador02,weights1,atricion) 
+
+paneldata137$time <- as.factor(paneldata137$time)
+
+df_study2 <- paneldata137 %>% select(id,time,
+         market,just_educ,just_salud,just_pension, # full information on Y
+         n_total,isei_avg,entropy_contacts,know_total,crossclass,strong_tie, # full information on X
+         scaleup1,scaleup2,scaleup3,
+         sex,age,parenteducw1,migrationw1,isco_father,partner, # Controls
+         isei_c,isco03_neet, # Rs occupation (O)
+         mobility_cat_adj_isco3,mobility_cat_adj_isco3b,mobility_cat_adj_isco3c, # Mobility (s)
+         ponderador02,weights1,atricion) %>% na.omit()
+df_study2$market1 <- scale(df_study2$market)
+
+pca_fit_v10 <- 
+  psych::principal(r = as.data.frame(df_study2) %>% 
+                     select("entropy_contacts","know_total","crossclass"),
+                   nfactors = 1,rotate = "varimax",scores = T,missing = T, 
+                   cor = "cor",weight = df_study2$weights1)
+df_study2$diversityclass <- as.numeric(pca_fit_v10$scores)
+
+
+
+df_studies_plaza_otero <-
+paneldata137 %>% 
+  filter(!id %in% militares$id) %>%
+  select(id,time,
+         market,just_educ,just_salud,just_pension, # full information on Y
+         n_total,isei_avg,entropy_contacts,know_total,crossclass,strong_tie, # full information on X
+         iqvclass,sd_isei,isei_range,
+         scaleup1,scaleup2,scaleup3,
+         sex,age,parenteducw1,migrationw1,isco_father,partner, # Controls
+         isei_c,isco03_neet, # Rs occupation (O)
+         mobility_cat_adj_isco3,mobility_cat_adj_isco3b,mobility_cat_adj_isco3c, # Mobility (s)
+         ponderador02,weights1,atricion) %>% na.omit()
+df_studies_plaza_otero$market1 <- scale(df_studies_plaza_otero$market)
+
+pca_fit_v10 <-
+  psych::principal(r = as.data.frame(df_studies_plaza_otero) %>%
+                     select(iqvclass,crossclass,know_total,sd_isei,isei_range),
+                   nfactors = 1,rotate = "varimax",scores = T,missing = T,
+                   cor = "cor",weight = df_studies_plaza_otero$weights1)
+df_studies_plaza_otero$div_otero <- as.numeric(pca_fit_v10$scores)
+
+pca_fit_v10 <-
+  psych::principal(r = as.data.frame(df_studies_plaza_otero) %>%
+                     select(iqvclass,crossclass,know_total,sd_isei),
+                   nfactors = 1,rotate = "varimax",scores = T,missing = T,
+                   cor = "cor",weight = df_studies_plaza_otero$weights1)
+
+df_studies_plaza_otero$div_plaza <- as.numeric(pca_fit_v10$scores)
+
+my_estimations<- 
+list(
+my_study <- plm(market1 ~ diversityclass+time+partner,data=df_study2,weights = weights1, model="within",effect = "individual")
+)
+otero_estimations<- 
+list(
+otero_study <- plm(market1 ~ div_otero+time+partner,data=df_studies_plaza_otero,weights = weights1, model="within",effect = "individual")
+)
+
+plaza_estimations<- 
+list(
+plaza_study <- plm(market1 ~ div_plaza+time+partner,data=df_studies_plaza_otero,weights = weights1, model="within",effect = "individual")
+)
+
+var_labels_diversity <- list(
+  diversityclass = "Network diversity",
+  div_otero = "Network diversity (Otero & Mendoza)",  
+  div_plaza = "Network diversity (Plaza et al.)", 
+  scaleup3 = "Size (Plaza et al.)",   
+  time2="2018 (Ref.=2016)",
+  time3="2023",  
+  "(Intercept)"="Constant"
+)
+
+htmlreg(c(my_estimations,otero_estimations,plaza_estimations),digits = 3,caption.above = T,
+          custom.coef.map = var_labels_diversity,
+  caption = "Table : Fixed effects regression for market justice preferences and network diversity. Comparison with previous studies.",
+  custom.gof.rows =  list(
+    "Individual FE" = c("Yes", "Yes","Yes"),
+    "Time FE" = c("Yes", "Yes","Yes")
+  ),
+  include.rsquared = F,
+  include.adjrs = F,
+  file = here::here("output/tables/tableS00002.html"),
+  custom.note = "%stars; Standard errors in parentheses.")
+
+my_models <- list(
+  plm(market1 ~ entropy_contacts +  time + partner,
+                  data = df_studies_plaza_otero, weights = weights1,
+                  model = "within", effect = "individual"),
+  plm(market1 ~ know_total +  time + partner,
+                   data = df_studies_plaza_otero, weights = weights1,
+                   model = "within", effect = "individual"),
+  plm(market1 ~ crossclass +  time + partner ,
+                   data = df_studies_plaza_otero, weights = weights1,
+                   model = "within", effect = "individual"),
+  plm(market1 ~ iqvclass +  time + partner ,
+                  data = df_studies_plaza_otero, weights = weights1,
+                  model = "within", effect = "individual"),  
+  plm(market1 ~ sd_isei +  time+ partner ,
+                  data = df_studies_plaza_otero, weights = weights1,
+                  model = "within", effect = "individual"),
+  plm(market1 ~ isei_range +  time+ partner,
+                   data = df_studies_plaza_otero, weights = weights1,
+                   model = "within", effect = "individual")
+)
+
+var_labels_indicator <- list(
+  entropy_contacts = "Entropy",
+  know_total = "Occupations known",
+  crossclass = "Cross-class",
+  iqvclass= "I. Qual. Variation",
+  sd_isei= "SD Network ISEI",
+  isei_range= "Range Network ISEI"
+)
+htmlreg(c(my_models),digits = 3,caption.above = T,
+          custom.coef.map = var_labels_indicator,
+          caption = "Table : Fixed effects regression for market justice preferences and network diversity indicators.",
+          custom.gof.rows =  list(
+    "Individual FE" = c("Yes", "Yes",",Yes","Yes","Yes","Yes"),
+    "Time FE" = c("Yes", "Yes","Yes","Yes","Yes","Yes")
+    ),
+  include.rsquared = F,
+  include.adjrs = F,
+  file = here::here("output/tables/tableS00003.html"),
+  custom.note = "%stars; Standard errors in parentheses.")
+```
+
+## Robustness using scale-up method for network size
+
+```{r}
+scaleup_test<- list(
+plm(market1 ~ diversityclass+time+partner,data=df_study2,weights = weights1, model="within",effect = "individual"),  
+plm(market1 ~ diversityclass+scaleup3+time+partner,data=df_study2,weights = weights1, model="within",effect = "individual"),
+plm(market1 ~ div_otero+scaleup3+time+partner,data=df_studies_plaza_otero,weights = weights1, model="within",effect = "individual"),
+plm(market1 ~ div_plaza+scaleup3+time+partner,data=df_studies_plaza_otero,weights = weights1, model="within",effect = "individual")
+)
+
+var_labels <- list(
+  diversityclass = "Network diversity",
+  div_otero = "Network diversity",
+  div_plaza = "Network diversity",  
+  scaleup1 = "Network size",
+  scaleup2 = "Network size",
+  scaleup3 = "Network size",   
+  time2="2018 (Ref.=2016)",
+  time3="2023",  
+  "(Intercept)"="Constant"
+)
+
+htmlreg(scaleup_test,digits = 3,custom.coef.map = var_labels,caption.above = T,
+        
+          caption = "Table : Fixed effects regression for market justice preferences and network diversity. Robustness check by network size.",
+          custom.gof.rows =  list(
+    "Individual FE" = c("Yes", "Yes","Yes","Yes"),
+    "Time FE" = c("Yes", "Yes","Yes","Yes")
+    ),
+  include.rsquared = F,
+  include.adjrs = F,
+  file = here::here("output/tables/tableS00004.html"),
+  custom.note = "%stars; Standard errors in parentheses.<br>Model 1 and 2 use the main network diversity.<br>Model 3 uses network diversity by Otero & Mendoza.<br>Model 4 uses network diversity by Plaza et al.<br>All models use a replication based on the scale-up method for network size<br>based on occupations, social groups and popular names. (see Plaza et al. 2026)")
+```
+
+
+## Robustness fixed effects regression for market justice domain
+
+```{r tableS00001}
+pacman::p_load(dplyr, tidyr, purrr, sjmisc, lme4, plm, panelr, estimatr, ordinal, 
+               marginaleffects, MLMusingR, correlation, 
+               ggplot2, ggExtra, ggalluvial, ggtext, sjPlot, broom, 
+               texreg, knitr, kableExtra)
+load(file = here::here("input/data/proc/analytic_panel_listwise.RData"));paneldata137 <- paneldata
+load(file = here::here("input/data/proc/analytic_panel_na.RData")); paneldata <- df1 
+
+paneldata137 <- paneldata137 %>% group_by(id) %>% mutate(n_obs=n())
+
+militares<- paneldata137 %>% filter(isco08_1lvl=="0000")
+# Select variables for analysis
+paneldata137 <- paneldata137 %>% 
+  filter(!id %in% militares$id) %>%
+  select(id,time,
+         market,just_educ,just_salud,just_pension, # full information on Y
+         n_total,isei_avg,entropy_contacts,know_total,crossclass,strong_tie, # full information on X
+         sex,age,parenteducw1,migrationw1,isco_father,partner, # Controls
+         isei_c,isco03_neet, # Rs occupation (O)
+         mobility_cat_adj_isco3,mobility_cat_adj_isco3b,mobility_cat_adj_isco3c, # Mobility (s)
+         ponderador02,weights1,atricion) %>% 
+  na.omit()
+# Network diversity for longitudinal analysis
+pca_fit_v10 <- 
+  psych::principal(r = as.data.frame(paneldata137) %>% 
+                     select("entropy_contacts","know_total","crossclass"),
+                   nfactors = 1,rotate = "varimax",scores = T,missing = T, 
+                   cor = "cor",weight = paneldata137$weights1)
+paneldata137$diversityclass <- as.numeric(pca_fit_v10$scores)
+
+services_models_fe <- 
+list(
+'Education'=plm(just_educ~diversityclass+time,data=paneldata137,weights = ponderador02,model = "within",effect = 'individual'),
+'Healthcare'=plm(just_salud~diversityclass+time,data=paneldata137,weights = ponderador02,model = "within",effect = 'individual'),
+'Pensions'=plm(just_pension~diversityclass+time,data=paneldata137,weights = ponderador02,model = "within",effect = 'individual')
+)
+
+screenreg(services_models_fe,stars = c(0.001,0.01,0.05,0.1),digits = 3,)
+
+custom.coef.map = list(
+                       "diversityclass" = "Network diversity"
+                       # "time3" ='2018 (ref.=2016)',
+                       # "time7" ='2023'                     
+                       )
+htmlreg(
+  services_models_fe,single.row = F,
+  caption.above = T,digits = 3,
+  caption = "Table S1: Fixed effects regression for market justice preferences and network diversity",
+  stars = c(0.001, 0.01, 0.05, 0.1),
+  custom.coef.map = custom.coef.map,
+  include.ci = FALSE,
+  omit.coef = "(Intercept)|(time)",
+  custom.gof.rows =  list(
+    "Individual FE" = c("Yes", "Yes","Yes"),
+    "Time FE" = c("Yes", "Yes","Yes")
+  ),
+  include.rsquared = F,
+  include.adjrs = F,
+  file = here::here("output/tables/tableS00001.html"),
+  custom.note = "%stars; Standard errors in parentheses."
+)
+```
+
+## Robustness attrition analysis 
+
+```{r}
+pacman::p_load(dplyr, tidyr, purrr, sjmisc, lme4, plm, panelr, estimatr, ordinal, 
+               marginaleffects, MLMusingR, correlation, 
+               ggplot2, ggExtra, ggalluvial, ggtext, sjPlot, broom, 
+               texreg, knitr, kableExtra)
+load(file = here::here("input/data/proc/analytic_panel_listwise.RData"));paneldata137 <- paneldata
+
+militares<- paneldata137 %>% filter(isco08_1lvl=="0000")
+# Select variables for analysis
+# paneldata137 <- paneldata137 %>% 
+#   filter(!id %in% militares$id) %>%
+#   select(id,time,market,just_educ,just_salud,just_pension,n_total,isei_avg,entropy_contacts,know_total,crossclass,sex,age,
+#          soclass,soclass3a,soclass3b,
+#          strong_tie,
+#          mobility_cat_adj_isco3,mobility_cat_adj_isco3b,mobility_cat_adj_isco3c,isco03_neet,migrationw1,parenteducw1,isco_father,partner,ponderador02,weights1,atricion) %>% na.omit()
+
+# Modelo de regresión logística para predecir atrición
+paneldata$at <- car::recode(paneldata$atricion,"2=1;1=0")
+paneldata137$at <- car::recode(paneldata137$atricion,"2=1;1=0")
+
+panel_df <- 
+panelr::as_panel(paneldata137,id = "id",wave = "time") %>% 
+  filter(time %in% c(1,7)) %>% 
+  select(id,time,sex,age,isco03_neet,migrationw1,weights1,ponderador02) %>% panelr::widen_panel() %>% 
+  mutate(out=ifelse((is.na(age_7) & is.na(isco03_neet_7)),yes=1,no=0))
+
+modelo_atricion <- glm(out~sex+age_1+factor(isco03_neet_1), data = panel_df,family = 'binomial')
+modelo_atricion_w <- glm(out~sex+age_1+factor(isco03_neet_1), data = panel_df,family = 'binomial',weights =  weights1_1)
+
+
+htmlreg(
+  list(modelo_atricion, modelo_atricion_w),
+  single.row = F,
+  digits = 3,
+  caption.above = T,
+  include.aic = F,
+  caption = "Table: Logistic regression on panel drop-out",
+  custom.header = list("Unweighted" = 1, "Weighted" = 2),
+  custom.coef.map =   list(
+    "sex" = "Female (ref.=Male)",
+    "age_1" = "Age",
+    "factor(isco03_neet_1)2" = "Intermediate (ref.=Low)",
+    "factor(isco03_neet_1)3" = "High",
+    "factor(isco03_neet_1)4" = "NEET",
+    "(Intercept)" = "Constant"),
+  file = here::here("output/tables/tableS0000.html"  
+  )
+)
+```
+
+## Robustness with random slopes
+
+```{r random-slopes}
+# Rebuild the paper sample (paneldata137 with diversityclass, mobility_profile, time) from the saved panels
+source(here::here("processing/util_analysis-sample.R"), local = knitr::knit_global())
+# paneldata137$diversityclass<- scale(paneldata137$diversitynml)
+paneldata137$mobility_profile <-car::recode(
+  paneldata137$mobility_cat_adj_isco3,
+  "c('Downward (Any to NEET)',
+    'Downward (H to L)',
+    'Downward (H to M)',
+    'Downward (M to L)') = 'Downward';
+  c('Upward (L to H)',
+    'Upward (L to M)',
+    'Upward (M to H)',
+    'Upward (NEET to Any)') = 'Upward'
+  "
+);paneldata137$mobility_profile <- relevel(paneldata137$mobility_profile,ref = "Stable: low")
+
+paneldata137$mobility_cat_adj_isco3 <- relevel(paneldata137$mobility_cat_adj_isco3,ref = "Stable: low")
+
+paneldata137$market1 <- as.numeric(scale(paneldata137$market))
+paneldata137$diversityclass_gm<- ave(paneldata137$diversityclass, paneldata137$id, FUN = mean)
+paneldata137$isei_gm<- ave(paneldata137$isei_c, paneldata137$id, FUN = mean)
+paneldata137$partner_gm<- ave(paneldata137$partner, paneldata137$id, FUN = mean)
+paneldata137$diversityclass_gc<- paneldata137$diversityclass - paneldata137$diversityclass_gm
+paneldata137$time<- factor(paneldata137$time)
+
+
+
+# Random random intercept  with interaction (with weights)
+
+hlm_ri0 <- 
+  lme4::lmer(market1 ~ diversityclass_gc*mobility_profile+diversityclass_gm+sex+age+parenteducw1+migrationw1+partner+partner_gm+time+(1|id),
+             data = paneldata137,weights = weights1)
+
+# Random random intercept  with interaction (no weights)
+
+hlm_ri00 <- 
+  lme4::lmer(market1 ~ diversityclass_gc*mobility_profile+diversityclass_gm+sex+age+parenteducw1+migrationw1+partner+partner_gm+time+(1|id),
+             data = paneldata137,weights = NULL)
+
+# Random random intercept model (with weights)
+
+hlm_ri1 <- 
+  lme4::lmer(market1 ~ diversityclass_gc+mobility_profile+diversityclass_gm+sex+age+parenteducw1+migrationw1+partner+partner_gm+time+(1|id),
+             data = paneldata137,weights = weights1)
+
+# Random random intercept model (no weights)
+
+hlm_ri2 <- 
+  lme4::lmer(market1 ~ diversityclass_gc+mobility_profile+diversityclass_gm+sex+age+parenteducw1+migrationw1+partner+partner_gm+time+(1|id),
+             data = paneldata137,weights = NULL)
+
+# Random slope model (with weights)
+hlm_rs1 <- 
+  lme4::lmer(market1 ~ diversityclass_gc+mobility_profile+diversityclass_gm+sex+age+parenteducw1+migrationw1+partner+partner_gm+time+(diversityclass_gc|id),
+             data = paneldata137,weights = weights1)
+
+# Random slope model (no weights)
+
+hlm_rs2 <- 
+  lme4::lmer(market1 ~ diversityclass_gc+mobility_profile+diversityclass_gm+sex+age+parenteducw1+migrationw1+partner+partner_gm+time+(diversityclass_gc|id),
+             data = paneldata137,weights = NULL)
+
+# Random slope model and interaction (with weights)
+
+hlm_ci1 <- 
+  lme4::lmer(market1 ~ diversityclass_gc*mobility_profile+diversityclass_gm+sex+age+parenteducw1+migrationw1+partner+partner_gm+time+(diversityclass_gc|id),
+             data = paneldata137,weights = weights1)
+
+# Random slope model and interaction (no weights)
+
+hlm_ci2 <- 
+  lme4::lmer(market1 ~ diversityclass_gc*mobility_profile+diversityclass_gm+sex+age+parenteducw1+migrationw1+partner+partner_gm+time+(diversityclass_gc|id),
+             data = paneldata137,weights = NULL)
+
+
+# Fixed effects model with interaction (with weights)
+
+fe_ci1 <- 
+  plm(market1~diversityclass*mobility_profile+time+partner,data=paneldata137,weights = weights1,model = "within")
+
+# Fixed effects model with interaction (no weights)
+
+fe_ci2 <- 
+  plm(market1~diversityclass*mobility_profile+time+partner,data=paneldata137,weights = NULL,model = "within")
+
+
+screenreg(list(hlm_ri1,hlm_ri2,hlm_rs1,hlm_rs2,hlm_ri0,hlm_ri00,hlm_ci1,hlm_ci2,fe_ci1,fe_ci2))
+
+mods_ml <- list(hlm_ri1, hlm_ri2, hlm_rs1, hlm_rs2, hlm_ri0, hlm_ri00, hlm_ci1, hlm_ci2)
+mods_fe <- list(fe_ci1, fe_ci2)
+mods    <- c(mods_ml, mods_fe)
+
+
+# 3. Column labels with model type
+model_names <- paste0("Model ", 1:10, "<br>",
+  c("RI, weighted", "RI, unweighted", "RS, weighted", "RS, unweighted",
+    "RI, weighted", "RI, unweighted", "RS, weighted", "RS, unweighted",
+    "FE, weighted", "FE, unweighted"))
+
+# 4. Specification rows
+spec_rows <- list(
+  "Model specification" = c("RI", "RI", "RS", "RS",
+                  "RI", "RI", "RS", "RS",
+                  "FE", "FE"),
+  "Weights" = c("Yes","No","Yes","No","Yes","No","Yes","No","Yes","No"),
+  # "Diversity × trajectory" = c(rep("No", 4), rep("Yes", 6)),
+  "Controls" = c(rep("Yes", 8), "Yes", "Yes")
+)
+
+# 5. Coefficient labels (edit if your names differ)
+var_labels <- list(
+  "diversityclass_gc" = "Network diversity",
+  "diversityclass"    = "Network diversity",
+  "mobility_profileStable: NEET"   = "Stable: NEET (ref.=St.Low)",
+  "mobility_profileStable: high"   = "Stable: high",
+  "mobility_profileStable: middle" = "Stable: middle",
+  "mobility_profileDownward"       = "Downward",
+  "mobility_profileUpward"         = "Upward",
+  "diversityclass_gc:mobility_profileStable: NEET"   = "Diversity × Stable: NEET",
+  "diversityclass_gc:mobility_profileStable: high"   = "Diversity × Stable: high",
+  "diversityclass_gc:mobility_profileStable: middle" = "Diversity × Stable: middle",
+  "diversityclass_gc:mobility_profileDownward"       = "Diversity × Downward",
+  "diversityclass_gc:mobility_profileUpward"         = "Diversity × Upward",
+  "diversityclass:mobility_profileStable: NEET"   = "Diversity × Stable: NEET",
+  "diversityclass:mobility_profileStable: high"   = "Diversity × Stable: high",
+  "diversityclass:mobility_profileStable: middle" = "Diversity × Stable: middle",
+  "diversityclass:mobility_profileDownward"       = "Diversity × Downward",
+  "diversityclass:mobility_profileUpward"         = "Diversity × Upward",
+  "time2" = "2018 (ref. 2016)",
+  "time3" = "2023",
+  "(Intercept)" = "Constant"
+)
+
+# 6. Table
+htmlreg(mods,
+  digits = 3, single.row = FALSE, caption.above = TRUE,
+  caption = "Table S11. Market justice preferences and network diversity, multilevel and fixed-effects models",
+  stars = c(0.001, 0.01, 0.05, 0.1),
+  # override.se = se_list, override.pvalues = p_list,
+  # custom.model.names = model_names,
+  custom.header = list("Diversity" = 1:4, "Diversity × Mobility" = 5:10),
+  custom.coef.map = var_labels,
+  custom.gof.names = c("Observations", "Individuals",
+                       "Var(intercept)", "Var(residual)",
+                       "Var(diversity slope)", "Cov(intercept, slope)"),
+  custom.gof.rows = spec_rows,
+  include.ci = FALSE, include.rsquared = FALSE, include.adjrs = FALSE,
+  include.nclusts = TRUE, include.groups = TRUE, include.loglik = FALSE,
+  include.aic = FALSE, include.bic = FALSE, include.variance = TRUE,
+  file = here::here("output/tables/table_random_slopes.html"),
+  custom.note = paste0(
+    "%stars.<br>Standard errors in parentheses, clustered at the person level<br>",
+    "RI = random intercept, RS = random slope, FE = person fixed effects. ",
+    "Models 1 to 8 use REML.<br>",
+    "Models 9 and 10 absorb person effects, so trajectory main effects are not estimated.<br>",
+    "The dependent variable is standardized (z-score)."))
+
+```
+
+

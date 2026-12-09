@@ -1,0 +1,306 @@
+---
+title: "Vertical mobility (Oesch) and interpersonal trust"
+author: "Julio César Iturra-Sanhueza"
+date: today
+format:
+  html:
+    toc: true
+    code-fold: false
+    df-print: kable
+execute:
+  warning: false
+  message: false
+editor_options:
+  chunk_output_type: console
+---
+
+## Setup
+
+```{r setup}
+set1 <- RColorBrewer::brewer.pal(n = 8, name = "Set1")
+options(ggplot2.discrete.fill = set1)
+options(ggplot2.discrete.colour = set1)
+ggplot2::theme_set(ggplot2::theme_bw())
+ggplot2::theme_update(text = ggplot2::element_text(size = 15, family = "serif"))
+options(scipen = 999)
+if (!require("pacman")) install.packages("pacman")
+pacman::p_load(dplyr, tidyr, lme4, ggplot2, texreg)
+```
+
+## Purpose
+
+Interpersonal trust is measured in every ELSOC wave (2016-2023), while occupation, and therefore the Oesch class, is only measured in 2016, 2018, 2021 and 2023. The vertical mobility trajectory is a characteristic of the respondent over the whole period, so it enters the model as a person-level (time-invariant) predictor with a fixed coefficient, and it can be attached to every wave in which trust is observed. This uses all trust observations and both ELSOC samples (original 2016 and refreshment 2018).
+
+The coefficient of a trajectory compares the mean trust over 2016-2023 of people with that trajectory with people who stayed in the lower row. It includes the waves before the move, so it is a between-person association, not the effect of moving. The interaction of the trajectory with time shows whether trust diverges over the period.
+
+### Trajectories
+
+Built in `prod_prep-oesch.R` from the 8-class Oesch scheme. The vertical dimension is the two rows of the scheme:
+
+- **Upper row**: self-employed professionals and large employers, technical (semi-)professionals, (associate) managers, socio-cultural (semi-)professionals.
+- **Lower row**: small business owners, production workers, clerks, service workers.
+
+Two versions, both with the same rule (first vs last observed position, with the 75% rule), and at least two observed positions:
+
+- **With out-of-work positions** (`prof_v2`): also uses the waves out of paid work, which are split into retired, unemployed and other (students, domestic and care work, sick or disabled, inactive). Out of paid work is not treated as the lowest rung: moving into or out of paid work is *entry into paid work* or *exit from paid work*, not upward or downward mobility. People out of paid work at both ends are *stable: retired*, *stable: unemployed*, or *stable: out of work, other/mixed* (other statuses, or different statuses at each end).
+- **Waves with an occupation only** (`prof_vocc`): mobility is a change of row between two jobs. People with fewer than two waves with an occupation are excluded.
+
+In both versions, *upward* and *downward* only mean a change of row (lower to upper row, upper to lower row), and *stable: lower row* / *stable: upper row* mean the same row at both ends (the work logic may change).
+
+Reference: *Stable: lower row*.
+
+### Model
+
+Trajectory + university degree + sex + age + migration background + partner (WE and BE) + years since 2016 (linear), plus the ELSOC sample (original or refreshment). Weighted hybrid multilevel models (`ponderador_long_total`) with (a) a random intercept, (b) a random intercept and a random slope of time, and (c) model (b) with the trajectory interacted with time.
+
+## Step 1. Data
+
+```{r load}
+load(here::here("input/data/proc/elsoc_long_clean.RData"))                    # elsoc_long
+if (!file.exists(here::here("other analysis/input/data/proc/elsoc_oesch.RData")))
+  source(here::here("other analysis/processing/prod_prep-oesch.R"))
+load(here::here("other analysis/input/data/proc/elsoc_oesch.RData"))           # oesch_long, oesch_traj
+
+years <- c(`1` = 2016, `2` = 2017, `3` = 2018, `4` = 2019, `5` = 2021, `6` = 2022, `7` = 2023)
+code_item <- function(x, trusting) {
+  x <- as.numeric(x)
+  dplyr::case_when(x == trusting ~ 1, x == 3 ~ 0.5, x %in% c(1, 2) ~ 0, TRUE ~ NA_real_)
+}
+
+# respondents ever in the armed forces (no Oesch class) are excluded
+militares <- oesch_long %>% filter(armed_forces) %>% pull(id) %>% unique()
+
+d <- as.data.frame(elsoc_long) %>%
+  filter(idencuesta != 3577497540, !idencuesta %in% militares, m0_edad >= 15) %>%
+  arrange(idencuesta, ola) %>%
+  group_by(idencuesta) %>%
+  # sex and nationality from the first wave of each respondent (sexo_fx and migrationw1
+  # only exist for the original sample)
+  mutate(sex_first = first(na.omit(as.numeric(m0_sexo))),
+         m45_first = first(na.omit(as.numeric(m45)))) %>%
+  ungroup() %>%
+  transmute(id = idencuesta, ola,
+            muestra = factor(muestra, 1:2, c("Original (2016)", "Refreshment (2018)")),
+            year = unname(years[as.character(ola)]),
+            trust_c02 = code_item(c02, trusting = 1),
+            trust_c03 = code_item(c03, trusting = 1),
+            trust_c04 = code_item(c04, trusting = 2),
+            univ = ifelse(is.na(m01) | m01 %in% c(-888, -999), NA, as.numeric(m01 %in% c(9, 10))),
+            sex = as.numeric(sex_first == 2),                       # 1 = female
+            age = m0_edad,
+            migration = case_when(m45_first == 1 ~ 0, m45_first %in% 2:8 ~ 1),
+            partner = as.numeric(partner),
+            weights1 = ponderador_long_total) %>%
+  mutate(trust = (trust_c02 + trust_c03 + trust_c04) / 3) %>%
+  group_by(id) %>%
+  mutate(partner = ifelse(ola == 2 & is.na(partner), dplyr::lag(partner), partner)) %>%   # 2017 <- 2016
+  ungroup() %>%
+  left_join(oesch_traj %>% select(id, traj_nt = prof_v2, traj_oc = prof_vocc), by = "id")
+
+# Check: sex and migration agree with sexo_fx and migrationw1 in the original sample
+chk <- as.data.frame(elsoc_long) %>% filter(muestra == 1, ola == 1) %>%
+  select(id = idencuesta, sexo_fx, migrationw1) %>%
+  inner_join(d %>% filter(ola == 1) %>% select(id, sex, migration), by = "id")
+table(sexo_fx = chk$sexo_fx, female = chk$sex)
+table(migrationw1 = chk$migrationw1, migration = chk$migration, useNA = "ifany")
+```
+
+### Analytical samples
+
+Complete cases in the trust index and every variable of the model, separately for each trajectory version.
+
+```{r samples}
+lv_nt <- c("Stable: lower row", "Stable: upper row", "Upward (lower to upper row)", "Downward (upper to lower row)",
+           "Entry into paid work", "Exit from paid work",
+           "Stable: retired", "Stable: unemployed", "Stable: out of work, other/mixed")
+lv_oc <- c("Stable: lower row", "Stable: upper row", "Upward (lower to upper row)", "Downward (upper to lower row)")
+vars <- c("trust", "univ", "sex", "age", "migration", "partner", "weights1")
+
+prep <- function(x, traj, lv) {
+  x <- x %>% filter(!is.na(.data[[traj]]), if_all(all_of(vars), ~ !is.na(.x))) %>% as.data.frame()
+  x$year_c     <- x$year - 2016
+  x$partner_be <- ave(x$partner, x$id, FUN = mean)
+  x$partner_we <- x$partner - x$partner_be
+  x[[traj]]    <- factor(x[[traj]], levels = lv)
+  x
+}
+samples <- list(
+  nt    = prep(d, "traj_nt", lv_nt),
+  oc    = prep(d, "traj_oc", lv_oc))
+labels <- c(nt = "Vertical by rows with out-of-work positions, 7 waves, both samples",
+            oc = "Vertical by rows, waves with an occupation only, 7 waves, both samples")
+
+sapply(samples, function(x) c(observations = nrow(x), individuals = n_distinct(x$id)))
+
+# Respondents by trajectory and sample
+lapply(c(nt = "traj_nt", oc = "traj_oc"), function(tr) {
+  p <- samples[[sub("traj_", "", tr)]]; p <- p[!duplicated(p$id), ]
+  as.data.frame.matrix(table(p[[tr]], p$muestra))
+})
+
+# Waves observed per respondent
+lapply(samples[c("nt", "oc")], function(x) table(waves = table(x$id)))
+```
+
+### Descriptives
+
+```{r descriptives}
+# Weighted mean of the trust index by trajectory
+bind_rows(lapply(c("nt", "oc"), function(s) {
+  x <- samples[[s]]; tr <- if (s == "nt") "traj_nt" else "traj_oc"
+  x %>% group_by(trajectory = .data[[tr]]) %>%
+    summarise(persons = n_distinct(id), observations = n(), trust = round(weighted.mean(trust, weights1), 3),
+              .groups = "drop") %>%
+    mutate(version = labels[[s]], .before = 1)
+}))
+
+# Weighted mean of the trust index by year and trajectory (waves with an occupation only)
+samples$oc %>% group_by(year, traj_oc) %>%
+  summarise(trust = weighted.mean(trust, weights1), .groups = "drop") %>%
+  mutate(trust = round(trust, 3)) %>%
+  pivot_wider(names_from = traj_oc, values_from = trust)
+```
+
+## Step 2. Models: trust index
+
+```{r models}
+ctrl <- "univ + sex + age + migration + partner_we + partner_be + year_c"
+fit <- function(dv, traj, data, re = "(1 | id)", interaction = FALSE) {
+  rhs <- paste(if (interaction) paste0(traj, " * year_c") else traj, "+", ctrl)
+  if (n_distinct(data$muestra) > 1) rhs <- paste(rhs, "+ muestra")
+  lmer(as.formula(paste(dv, "~", rhs, "+", re)), data = data, weights = weights1,
+       control = lmerControl(optimizer = "bobyqa", optCtrl = list(maxfun = 1e5)))
+}
+fit_three <- function(dv, traj, data) list(
+  ri  = fit(dv, traj, data),
+  rs  = fit(dv, traj, data, re = "(1 + year_c | id)"),
+  rsx = fit(dv, traj, data, re = "(1 + year_c | id)", interaction = TRUE))
+
+mods <- list(
+  nt    = fit_three("trust", "traj_nt", samples$nt),
+  oc    = fit_three("trust", "traj_oc", samples$oc))
+
+# Convergence and singular fits
+sapply(unlist(mods, recursive = FALSE), function(m) c(singular = isSingular(m), warnings = length(m@optinfo$conv$lme4$messages)))
+
+# Joint test of the trajectory x time interaction (ML refit)
+bind_rows(lapply(names(mods), function(s) {
+  a <- suppressMessages(anova(mods[[s]]$rs, mods[[s]]$rsx, refit = TRUE))
+  data.frame(version = labels[[s]], chisq = a$Chisq[2], df = a$Df[2], p = a$`Pr(>Chisq)`[2])
+})) %>% mutate(across(where(is.numeric), ~ signif(.x, 4)))
+```
+
+### Tables
+
+```{r table-helpers}
+traj_lab <- c("Stable: upper row" = "Stable: upper row (ref.=Stable: lower row)",
+              "Upward (lower to upper row)" = "Upward (lower to upper row)",
+              "Downward (upper to lower row)" = "Downward (upper to lower row)",
+              "Entry into paid work" = "Entry into paid work", "Exit from paid work" = "Exit from paid work",
+              "Stable: retired" = "Stable: retired", "Stable: unemployed" = "Stable: unemployed",
+              "Stable: out of work, other/mixed" = "Stable: out of work, other/mixed")
+coef_map <- c(setNames(as.list(traj_lab), paste0("traj_nt", names(traj_lab))),
+              setNames(as.list(traj_lab), paste0("traj_oc", names(traj_lab))),
+              list(univ = "University degree (ref.=No)", sex = "Female (ref.=Male)", age = "Age",
+                   migration = "Migration background (ref.=No)",
+                   partner_we = "Has partner (WE)", partner_be = "Has partner (BE)",
+                   `muestraRefreshment (2018)` = "Refreshment sample (ref.=Original)",
+                   year_c = "Years since 2016"),
+              setNames(as.list(paste0(traj_lab, " x years")), paste0("traj_nt", names(traj_lab), ":year_c")),
+              setNames(as.list(paste0(traj_lab, " x years")), paste0("traj_oc", names(traj_lab), ":year_c")),
+              list("(Intercept)" = "Constant"))
+model_names <- c("Random intercept", "Random slope", "Random slope x time")
+
+table_three <- function(ms, dv_label, version, file) {
+  a <- list(unname(ms[c("ri", "rs", "rsx")]), digits = 3, stars = c(0.001, 0.01, 0.05, 0.1),
+            custom.model.names = model_names, custom.coef.map = coef_map,
+            include.aic = FALSE, include.loglik = FALSE)
+  print(do.call(screenreg, a))
+  do.call(htmlreg, c(a, list(caption.above = TRUE,
+    caption = paste0("Hybrid model for ", dv_label, " with vertical mobility trajectories (Oesch, 8 classes). ", version),
+    custom.note = paste0("%stars. Standard errors in parentheses. Weighted hybrid multilevel models (REML).<br>",
+                         "Dependent variable: ", dv_label, ". Time: years since 2016 (linear). ",
+                         "Random slope: (1 + years since 2016 | respondent).<br>",
+                         "Trajectory: rows of the Oesch 8-class scheme, first vs last observed position with the 75% rule. ",
+                         "Entries into and exits from paid work are not counted as upward or downward mobility. ",
+                         version, "."),
+    file = file)))
+}
+files <- c(nt = "_outofwork", oc = "_occ")
+```
+
+```{r tables-index}
+for (s in names(mods)) {
+  cat("\n", labels[[s]], "\n")
+  table_three(mods[[s]], "interpersonal trust (index 0-1)", labels[[s]],
+              here::here(paste0("other analysis/output/tables/table_trust_oesch_vertical", files[[s]], ".html")))
+}
+```
+
+### Predicted trust over time
+
+Fixed-part predictions from the random slope models with the trajectory x time interaction, for a Chilean man of mean age without a university degree or a partner, in the original sample.
+
+```{r predictions, fig.width = 13, fig.height = 5}
+pred_grid <- function(m, data, traj, version) {
+  nd <- expand.grid(year_c = sort(unique(data$year_c)), tr = levels(data[[traj]]))
+  names(nd)[2] <- traj
+  nd <- nd %>% mutate(univ = 0, sex = 0, age = mean(data$age), migration = 0,
+                      partner_we = 0, partner_be = 0,
+                      muestra = factor("Original (2016)", levels = levels(data$muestra)))
+  X  <- model.matrix(delete.response(terms(m)), nd)
+  nd$fit <- as.vector(X %*% fixef(m))
+  nd$se  <- sqrt(diag(X %*% as.matrix(vcov(m)) %*% t(X)))
+  nd %>% transmute(version, trajectory = .data[[traj]], year = year_c + 2016,
+                   fit, lo = fit - 1.96 * se, hi = fit + 1.96 * se)
+}
+pred <- bind_rows(pred_grid(mods$nt$rsx, samples$nt, "traj_nt", "With out-of-work positions"),
+                  pred_grid(mods$oc$rsx, samples$oc, "traj_oc", "Waves with an occupation only")) %>%
+  mutate(trajectory = factor(trajectory, levels = lv_nt))
+pal9 <- c(RColorBrewer::brewer.pal(9, "Set1")[c(1:5, 7:9)], "black")   # no yellow
+p <- ggplot(pred, aes(year, fit, colour = trajectory, fill = trajectory)) +
+  geom_ribbon(aes(ymin = lo, ymax = hi), alpha = 0.10, colour = NA) +
+  geom_line(linewidth = 0.8) +
+  facet_wrap(~ version) +
+  scale_colour_manual(values = pal9, aesthetics = c("colour", "fill")) +
+  labs(x = NULL, y = "Predicted trust index (0-1)", colour = "Trajectory", fill = "Trajectory")
+p
+ggsave(here::here("other analysis/output/images/figure_trust_oesch_time_x_vertical.png"), p, width = 13, height = 5, dpi = 300)
+```
+
+## Step 3. Items one by one
+
+The random slope models without interaction, one per item. Each item is coded 0, 0.5, 1.
+
+```{r items}
+items <- c(trust_c02 = "Generalized social trust (c02)", trust_c03 = "Generalized altruism (c03)",
+           trust_c04 = "Fairness (c04)")
+item_samples <- lapply(c(nt = "traj_nt", oc = "traj_oc"), function(tr) {
+  x <- d %>% filter(if_all(all_of(names(items)), ~ !is.na(.x)))
+  prep(x, tr, if (tr == "traj_nt") lv_nt else lv_oc)
+})
+item_mods <- lapply(names(items), function(it) list(
+  nt = fit(it, "traj_nt", item_samples$nt, re = "(1 + year_c | id)"),
+  oc = fit(it, "traj_oc", item_samples$oc, re = "(1 + year_c | id)")))
+names(item_mods) <- names(items)
+
+sapply(unlist(item_mods, recursive = FALSE), function(m) c(singular = isSingular(m), warnings = length(m@optinfo$conv$lme4$messages)))
+```
+
+```{r items-table, results='asis'}
+item_list <- unlist(lapply(names(items), function(it) list(item_mods[[it]]$nt, item_mods[[it]]$oc)), recursive = FALSE)
+args_items <- list(item_list, digits = 3, stars = c(0.001, 0.01, 0.05, 0.1),
+  custom.model.names = rep(c("With out of work", "Occupation only"), 3),
+  custom.coef.map = coef_map, include.aic = FALSE, include.loglik = FALSE)
+cat(do.call(htmlreg, c(args_items, list(caption.above = TRUE,
+  caption = "Hybrid model with random slope for each interpersonal trust item, vertical mobility trajectories (Oesch, 8 classes), 7 waves, both samples",
+  custom.header = setNames(list(1:2, 3:4, 5:6), unname(items)),
+  custom.note = paste0("%stars. Standard errors in parentheses. Weighted hybrid multilevel models (REML), random slope of years since 2016.<br>",
+                       "Each item coded 1 (trusting answer), 0.5 (it depends), 0 (distrusting answer).")))))
+do.call(htmlreg, c(args_items, list(caption.above = TRUE,
+  caption = "Hybrid model with random slope for each interpersonal trust item, vertical mobility trajectories (Oesch, 8 classes), 7 waves, both samples",
+  custom.header = setNames(list(1:2, 3:4, 5:6), unname(items)),
+  custom.note = paste0("%stars. Standard errors in parentheses. Weighted hybrid multilevel models (REML), random slope of years since 2016.<br>",
+                       "Each item coded 1 (trusting answer), 0.5 (it depends), 0 (distrusting answer)."),
+  file = here::here("other analysis/output/tables/table_trust_items_oesch_vertical.html"))))
+```
